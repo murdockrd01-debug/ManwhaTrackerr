@@ -1,3 +1,6 @@
+## 5.35.1
+- El botón **Repaso** de la barra de abajo se quitó: el repaso ya está dentro de Estudio (pestaña Repaso, botón Repasar). La barra queda más corta y Estudio se mantiene marcado mientras repasas.
+
 ## 5.35.0
 - Ejercicios de gramática: la app ahora **recuerda tus aciertos y fallos por estructura**. Las que más fallas (y las que hace tiempo no practicas) salen más seguido en las siguientes rondas.
 - En la pantalla de inicio de Ejercicios ves las estructuras "para reforzar" con tus aciertos, y puedes borrar tus resultados.

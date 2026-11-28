@@ -253,16 +253,10 @@ fun App(vm: MainViewModel = viewModel()) {
                     )
                     if (Features.study) {
                         NavigationBarItem(
-                            selected = section == SECTION_STUDY,
+                            selected = section == SECTION_STUDY || section == SECTION_REVIEW,
                             onClick = { section = SECTION_STUDY },
                             icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                             label = { NavLabel("Estudio") }
-                        )
-                        NavigationBarItem(
-                            selected = false,
-                            onClick = { openReview() },
-                            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                            label = { NavLabel("Repaso") }
                         )
                     }
                     if (!Features.study) {
