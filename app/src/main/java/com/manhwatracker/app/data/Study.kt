@@ -79,6 +79,10 @@ object Prefs {
         p(c).edit().apply { if (v.isBlank()) remove("struct_note_$id") else putString("struct_note_$id", v) }.apply()
     }
 
+    /** Resultados de los ejercicios de gramática (ver DrillStats). */
+    fun drillStats(c: Context): String = p(c).getString("drill_stats", "") ?: ""
+    fun setDrillStats(c: Context, v: String) { p(c).edit().putString("drill_stats", v).apply() }
+
     /** Frases propias que el usuario quiere analizar y practicar en Estructuras (una por línea). */
     fun structPhrases(c: Context): List<String> =
         (p(c).getString("struct_phrases", "") ?: "").split("\n").map { it.trim() }.filter { it.isNotEmpty() }

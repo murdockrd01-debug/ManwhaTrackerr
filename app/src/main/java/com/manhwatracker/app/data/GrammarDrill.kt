@@ -71,9 +71,13 @@ object GrammarDrill {
     /** Primera respuesta válida, para mostrarla. */
     fun shown(answer: String): String = answer.split('|').joinToString(" / ")
 
-    fun build(count: Int, mode: Mode, rnd: Random = Random.Default): List<Question> {
-        val fills = fillPool().shuffled(rnd).map { Question(Kind.FILL, it.first, it.second, it.third) }
-        val idents = Structures.all.flatMap { s -> s.examples.map { s to it.first } }.shuffled(rnd).map { (s, sentence) ->
+    /** Mezcla al azar, pero las estructuras con más [weight] tienden a salir antes. */
+    private fun <T> weightedShuffle(list: List<T>, rnd: Random, weight: (T) -> Double): List<T> =
+        list.map { it to Math.pow(rnd.nextDouble(), 1.0 / weight(it).coerceAtLeast(0.01)) }.sortedByDescending { it.second }.map { it.first }
+
+    fun build(count: Int, mode: Mode, rnd: Random = Random.Default, weight: (String) -> Double = { 1.0 }): List<Question> {
+        val fills = weightedShuffle(fillPool(), rnd) { weight(it.first) }.map { Question(Kind.FILL, it.first, it.second, it.third) }
+        val idents = weightedShuffle(Structures.all.flatMap { s -> s.examples.map { s to it.first } }, rnd) { weight(it.first.id) }.map { (s, sentence) ->
             val bad = StructureDetector.detect(sentence).map { it.id }.toSet() + s.id
             val distractors = Structures.all.filter { it.id !in bad }.shuffled(rnd).take(3).map { it.title }
             Question(Kind.IDENTIFY, s.id, sentence, s.title, (distractors + s.title).shuffled(rnd))

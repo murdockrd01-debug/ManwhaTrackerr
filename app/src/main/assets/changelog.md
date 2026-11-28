@@ -1,3 +1,7 @@
+## 5.35.0
+- Ejercicios de gramática: la app ahora **recuerda tus aciertos y fallos por estructura**. Las que más fallas (y las que hace tiempo no practicas) salen más seguido en las siguientes rondas.
+- En la pantalla de inicio de Ejercicios ves las estructuras "para reforzar" con tus aciertos, y puedes borrar tus resultados.
+
 ## 5.34.0
 - **Estudio ahora lo reúne todo**: arriba hay pestañas — Repaso, Palabras, Estructuras y Ejercicios. Ya no hay que buscar cosas en el menú Más.
 - Repaso: tarjeta con las palabras por repasar y atajos a lo demás.

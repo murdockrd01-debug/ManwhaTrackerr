@@ -26,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.manhwatracker.app.data.DrillStats
 import com.manhwatracker.app.data.GrammarDrill
+import com.manhwatracker.app.data.Prefs
+import androidx.compose.ui.platform.LocalContext
 import com.manhwatracker.app.data.Structures
 
 private const val ROUND = 10
@@ -34,6 +37,12 @@ private const val ROUND = 10
 /** Rondas de ejercicios de gramática: completar frases y reconocer la estructura. Vive dentro de la pestaña Estudio. */
 @Composable
 fun ExercisesPanel() {
+    val ctx = LocalContext.current
+    var stats by remember { mutableStateOf(DrillStats.parse(Prefs.drillStats(ctx))) }
+    fun newRound(mode: GrammarDrill.Mode): List<GrammarDrill.Question> {
+        val now = System.currentTimeMillis()
+        return GrammarDrill.build(ROUND, mode, weight = { DrillStats.weight(stats[it], now) })
+    }
     var mode by remember { mutableStateOf(GrammarDrill.Mode.MIXED) }
     var session by remember { mutableStateOf<List<GrammarDrill.Question>?>(null) }
     var index by remember { mutableStateOf(0) }
@@ -52,7 +61,15 @@ fun ExercisesPanel() {
                         FilterChip(selected = mode == GrammarDrill.Mode.FILL, onClick = { mode = GrammarDrill.Mode.FILL }, label = { Text("Completar") })
                         FilterChip(selected = mode == GrammarDrill.Mode.IDENTIFY, onClick = { mode = GrammarDrill.Mode.IDENTIFY }, label = { Text("¿Qué estructura es?") })
                     }
-                    Button(onClick = { session = GrammarDrill.build(ROUND, mode); index = 0; correct = 0; missed = emptyList() }) { Text("Empezar ronda") }
+                    Button(onClick = { session = newRound(mode); index = 0; correct = 0; missed = emptyList() }) { Text("Empezar ronda") }
+                    val weakest = DrillStats.weakest(stats, 3)
+                    if (weakest.isNotEmpty()) {
+                        Text("Para reforzar (salen más seguido):", fontWeight = FontWeight.SemiBold)
+                        weakest.forEach { (id, st) ->
+                            Structures.byId(id)?.let { Text("📐 ${it.title} — ${st.right}/${st.total} " + tr("aciertos"), style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        TextButton(onClick = { stats = emptyMap(); Prefs.setDrillStats(ctx, "") }) { Text("Borrar mis resultados") }
+                    }
                 }
                 index >= qs.size -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("¡Ronda terminada!", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -64,7 +81,7 @@ fun ExercisesPanel() {
                         weak.forEach { Text("📐 ${it.title} — ${it.pattern}", style = MaterialTheme.typography.bodyMedium) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { session = GrammarDrill.build(ROUND, mode); index = 0; correct = 0; missed = emptyList() }) { Text("Otra ronda") }
+                        Button(onClick = { session = newRound(mode); index = 0; correct = 0; missed = emptyList() }) { Text("Otra ronda") }
                         OutlinedButton(onClick = { session = null }) { Text("Cambiar modo") }
                     }
                 }
@@ -72,7 +89,11 @@ fun ExercisesPanel() {
                     val q = qs[index]
                     QuestionCard(
                         key = index, q = q, number = index + 1, total = qs.size,
-                        onAnswered = { ok -> if (ok) correct++ else missed = missed + q.structureId },
+                        onAnswered = { ok ->
+                            if (ok) correct++ else missed = missed + q.structureId
+                            stats = DrillStats.record(stats, q.structureId, ok, System.currentTimeMillis())
+                            Prefs.setDrillStats(ctx, DrillStats.encode(stats))
+                        },
                         onNext = { index++ }
                     )
                 }
