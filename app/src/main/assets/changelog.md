@@ -1,3 +1,6 @@
+## 5.35.2
+- Arreglo: si marcas un manga o manhwa como **+18** a mano (menú ⋮ de la ficha), su portada ahora se difumina siempre, aunque el filtro general de Apariencia esté apagado. Al quitar la marca vuelve a verse normal. Las que no marcaste siguen el filtro general, como antes.
+
 ## 5.35.1
 - El botón **Repaso** de la barra de abajo se quitó: el repaso ya está dentro de Estudio (pestaña Repaso, botón Repasar). La barra queda más corta y Estudio se mantiene marcado mientras repasas.
 

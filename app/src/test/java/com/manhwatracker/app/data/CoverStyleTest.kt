@@ -25,4 +25,14 @@ class CoverStyleTest {
     }
 
     private companion object { const val MEDIUM_GRID = 104 }
+
+    @Test fun manualMarkAlwaysBlurs() {
+        assertTrue(CoverStyle.shouldBlur(false, "Action", true, false))
+        assertTrue(CoverStyle.shouldBlur(true, "Action", true, false))
+        assertFalse(CoverStyle.shouldBlur(true, "Hentai", false, false))
+        assertFalse(CoverStyle.shouldBlur(false, "Hentai", null, false))
+        assertTrue(CoverStyle.shouldBlur(true, "Hentai", null, false))
+        assertFalse(CoverStyle.shouldBlur(true, "Ecchi", null, false))
+        assertTrue(CoverStyle.shouldBlur(true, "Ecchi", null, true))
+    }
 }

@@ -675,10 +675,10 @@ fun ManhwaGridCard(
     }
 }
 
-/** ¿Hay que difuminar la carátula de este manhwa? Solo si el usuario activó el filtro y el manhwa es +18. */
+/** ¿Hay que difuminar la carátula de este manhwa? Si lo marcaste +18 a mano, siempre; si no, según el filtro general. */
 @Composable
 fun shouldBlur(m: Manhwa): Boolean =
-    ThemeState.blurAdult && CoverStyle.isAdult(m.genres, ThemeState.adultMarks[m.titleKey], ThemeState.blurEcchi)
+    CoverStyle.shouldBlur(ThemeState.blurAdult, m.genres, ThemeState.adultMarks[m.titleKey], ThemeState.blurEcchi)
 
 /** Capítulos sin leer de un manhwa (según lo último que vio la app en su fuente); 0 si no se sabe. */
 @Composable

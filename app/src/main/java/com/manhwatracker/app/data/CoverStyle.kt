@@ -29,6 +29,13 @@ object CoverStyle {
     fun listHeightDp(size: String): Int = (listWidthDp(size) * 1.44f).toInt()
 
     /**
+     * ¿Difuminar la carátula? Si el usuario marcó el manhwa como +18 a mano, SIEMPRE (aunque el filtro general esté apagado);
+     * si lo desmarcó a mano, nunca; y si no hay marca, solo cuando el filtro general está activo y el género lo indica.
+     */
+    fun shouldBlur(blurAll: Boolean, genres: String?, manual: Boolean?, includeEcchi: Boolean): Boolean =
+        manual ?: (blurAll && isAdult(genres, null, includeEcchi))
+
+    /**
      * ¿Es +18? Una marca manual del usuario manda sobre todo; si no hay, se mira el género
      * ("Hentai" siempre, "Ecchi" solo si [includeEcchi]).
      */
