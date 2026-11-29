@@ -700,6 +700,7 @@ private fun BrowseScreen(src: Source, initialQuery: String?, alreadyAutoOpened: 
             }
             if (filters?.isNotEmpty() == true) TextButton(onClick = { showFilters = true }) { Text("Filtros") }
             IconButton(onClick = onHome) { Text("⌂", fontSize = 24.sp, color = MaterialTheme.colorScheme.primary) }
+            if (src is eu.kanade.tachiyomi.source.online.HttpSource) TextButton(onClick = { SiteActivity.open(ctx, src.getHomeUrl(), src.name) }) { Text("Sitio") }
             if (src is eu.kanade.tachiyomi.source.ConfigurableSource) TextButton(onClick = { showSettings = true }) { Text("Ajustes") }
         }
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -721,6 +722,9 @@ private fun BrowseScreen(src: Source, initialQuery: String?, alreadyAutoOpened: 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copyText(ctx, f) }) { Text("Copiar diagnóstico") }
                     OutlinedButton(onClick = { restart() }) { Text("Reintentar") }
+                }
+                (src as? eu.kanade.tachiyomi.source.online.HttpSource)?.let { h ->
+                    OutlinedButton(onClick = { SiteActivity.open(ctx, h.getHomeUrl(), h.name) }) { Text("🌐 Abrir sitio (verificación o inicio de sesión)") }
                 }
             }
         }
@@ -863,6 +867,9 @@ private fun DetailScreen(src: Source, pkg: String, manga: SManga, linkTitle: Str
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { copyText(ctx, f) }) { Text("Copiar diagnóstico") }
                         OutlinedButton(onClick = { reload++ }) { Text("Reintentar") }
+                    }
+                    (src as? eu.kanade.tachiyomi.source.online.HttpSource)?.let { h ->
+                        OutlinedButton(onClick = { SiteActivity.open(ctx, h.getHomeUrl(), h.name) }, modifier = Modifier.fillMaxWidth()) { Text("🌐 Abrir sitio (verificación o inicio de sesión)") }
                     }
                     Button(onClick = { onElsewhere(linkTitle ?: manga.title) }, modifier = Modifier.fillMaxWidth()) { Text("🔎 Buscar en otras fuentes") }
                 }

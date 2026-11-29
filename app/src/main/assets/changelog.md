@@ -1,3 +1,7 @@
+## 5.38.0
+- **Fuentes con anti-robot o que piden registro**: nuevo botón **🌐 Abrir sitio** (en la lista de una fuente, junto a Ajustes como "Sitio", y en los mensajes de error). Abre la web de la fuente dentro de la app para que resuelvas la verificación "eres humano" o inicies sesión. Las cookies que se guardan ahí las usa la fuente al volver y reintentar.
+- Las extensiones no cambian: solo se añade una forma de abrir el sitio.
+
 ## 5.37.0
 - **Icono nuevo de Lectoon**: una "L" hecha de página y lomo de libro, sobre un degradado vivo de violeta a rosa, con destellos dorados. Es el icono base (ahora llamado "Lectoon" en Más → Icono de la app) y también el dibujo de Medianoche, Océano y Atardecer. Palabras y Manga conservan su diseño.
 - Incluye versión monocromática para los iconos temáticos de Android 13+.

@@ -169,6 +169,12 @@
             android:label="Explorar"
             android:theme="@style/Theme.ManhwaTracker" />
         <activity
+            android:name=".SiteActivity"
+            android:exported="false"
+            android:label="Sitio"
+            android:theme="@style/Theme.ManhwaTracker" />
+
+        <activity
             android:name=".SourcesActivity"
             android:exported="false"
             android:label="Fuentes"
