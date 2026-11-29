@@ -1,3 +1,6 @@
+## 5.36.0
+- Nuevo en Más → App: **Apoyar el proyecto** ☕. Abre tu enlace de Ko-fi o PayPal en el navegador para quien quiera dejar una donación voluntaria. No pide ningún permiso ni dato.
+
 ## 5.35.4
 - Cambio de icono: el resultado ahora se queda escrito en la pantalla (ya no es un aviso que desaparece rápido).
 

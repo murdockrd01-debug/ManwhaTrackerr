@@ -59,7 +59,12 @@ fun MoreScreen(
     onRestore: () -> Unit
 ) {
     var manual by remember { mutableStateOf(false) }
+    var support by remember { mutableStateOf(false) }
     val moreCtx = LocalContext.current
+    fun openLink(url: String) {
+        runCatching { moreCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            .onFailure { android.widget.Toast.makeText(moreCtx, tr("No se pudo abrir el enlace"), android.widget.Toast.LENGTH_SHORT).show() }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -79,7 +84,22 @@ fun MoreScreen(
         }
         MoreGroup("App") {
             MoreRow("⚙️", "Ajustes", "Estudio de inglés, idioma, actualizaciones, ayuda", onSettings)
+            MoreRow("☕", "Apoyar el proyecto", "Donación voluntaria, si te gusta Lectoon") { support = true }
         }
+    }
+    if (support) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { support = false },
+            title = { Text("Apoyar el proyecto") },
+            text = {
+                Column {
+                    Text("Lectoon es gratis. Si te sirve y quieres ayudar a seguir mejorándola, puedes dejar una donación voluntaria. ¡Gracias!", style = MaterialTheme.typography.bodyMedium)
+                    MoreRow("☕", "Ko-fi", "ko-fi.com/lectoon") { support = false; openLink(com.manhwatracker.app.data.Support.KOFI) }
+                    MoreRow("💙", "PayPal", "paypal.me/lectoon") { support = false; openLink(com.manhwatracker.app.data.Support.PAYPAL) }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { support = false }) { Text("Cerrar") } }
+        )
     }
     if (manual) {
         androidx.compose.material3.AlertDialog(

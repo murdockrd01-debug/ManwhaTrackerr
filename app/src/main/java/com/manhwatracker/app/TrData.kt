@@ -274,6 +274,7 @@ object TrData {
         "Para reforzar (salen más seguido):" to "To reinforce (they come up more often):", "aciertos" to "correct", "Borrar mis resultados" to "Clear my results",
         "Android confirmó el cambio. Si no lo ves, tu pantalla de inicio tarda en actualizarse: reinicia el teléfono." to "Android confirmed the change. If you don't see it, your home screen is slow to refresh: restart the phone.",
         "Android no aplicó el cambio de icono en este teléfono." to "Android did not apply the icon change on this phone.",
+        "Apoyar el proyecto" to "Support the project", "Donación voluntaria, si te gusta Lectoon" to "Voluntary donation, if you like Lectoon", "No se pudo abrir el enlace" to "Couldn't open the link", "Lectoon es gratis. Si te sirve y quieres ayudar a seguir mejorándola, puedes dejar una donación voluntaria. ¡Gracias!" to "Lectoon is free. If it's useful and you'd like to help keep improving it, you can leave a voluntary donation. Thank you!",
         "Estructuras" to "Structures", "Gramática explicada, con práctica y hoja para imprimir" to "Grammar explained, with practice and a printable sheet",
         "Pruébate" to "Test yourself", "Escribe la respuesta" to "Type the answer", "Comprobar" to "Check", "Ver respuesta" to "Show answer",
         "¡Correcto!" to "Correct!", "Casi. Mira la respuesta." to "Not quite. Check the answer.", "Respuesta: " to "Answer: ",
