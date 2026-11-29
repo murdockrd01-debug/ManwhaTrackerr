@@ -1,3 +1,7 @@
+## 5.37.0
+- **Icono nuevo de Lectoon**: una "L" hecha de página y lomo de libro, sobre un degradado vivo de violeta a rosa, con destellos dorados. Es el icono base (ahora llamado "Lectoon" en Más → Icono de la app) y también el dibujo de Medianoche, Océano y Atardecer. Palabras y Manga conservan su diseño.
+- Incluye versión monocromática para los iconos temáticos de Android 13+.
+
 ## 5.36.0
 - Nuevo en Más → App: **Apoyar el proyecto** ☕. Abre tu enlace de Ko-fi o PayPal en el navegador para quien quiera dejar una donación voluntaria. No pide ningún permiso ni dato.
 

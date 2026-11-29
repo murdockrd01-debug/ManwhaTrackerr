@@ -1,30 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Libro abierto -->
+    <!-- Sombra de la L -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,74C46,68 36,67 27,70L27,40C36,37 46,38 54,44Z" />
+        android:fillColor="#592A0F6B"
+        android:pathData="M42,31H50A4,4 0 0 1 54,35V65H72A4,4 0 0 1 76,69V77A4,4 0 0 1 72,81H42A4,4 0 0 1 38,77V35A4,4 0 0 1 42,31Z" />
+    <!-- Página (palo de la L) -->
+    <path android:pathData="M40,28H48A4,4 0 0 1 52,32V62H36V32A4,4 0 0 1 40,28Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="28"
+                android:endX="0"
+                android:endY="62"
+                android:type="linear">
+                <item android:color="#FFFFFF" android:offset="0" />
+                <item android:color="#F1E8FF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Base: lomo de libro -->
+    <path android:pathData="M36,62H70A4,4 0 0 1 74,66V74A4,4 0 0 1 70,78H40A4,4 0 0 1 36,74Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="36"
+                android:startY="62"
+                android:endX="74"
+                android:endY="78"
+                android:type="linear">
+                <item android:color="#FFE27A" android:offset="0" />
+                <item android:color="#FF8FC0" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Líneas de texto en la página -->
     <path
-        android:fillColor="#EDE7FF"
-        android:pathData="M54,74C62,68 72,67 81,70L81,40C72,37 62,38 54,44Z" />
-    <!-- Líneas de texto -->
-    <path
-        android:pathData="M33,47C38,46 43,47 48,49M33,54C38,53 43,54 48,56M33,61C38,60 41,60 45,62M60,49C65,47 70,46 75,47M60,56C65,54 70,53 75,54M60,63C64,61 68,60 72,60"
-        android:strokeColor="#6F4BFF"
-        android:strokeAlpha="0.45"
-        android:strokeWidth="2"
+        android:pathData="M41,37H47M41,43H47M41,49H45"
+        android:strokeColor="#7A3BFF"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="2.4"
         android:strokeLineCap="round" />
     <path
-        android:pathData="M54,44L54,74"
-        android:strokeColor="#6F4BFF"
-        android:strokeAlpha="0.5"
-        android:strokeWidth="1.2" />
-    <!-- Destello -->
+        android:pathData="M58,70H66"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.85"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round" />
+    <!-- Destellos -->
     <path
         android:fillColor="#FFD76A"
-        android:pathData="M75,26L76.4,29.6L80,31L76.4,32.4L75,36L73.6,32.4L70,31L73.6,29.6Z" />
+        android:pathData="M73,24L75.6,31.4L83,34L75.6,36.6L73,44L70.4,36.6L63,34L70.4,31.4Z" />
+    <path
+        android:fillColor="#FFD76A"
+        android:pathData="M82,50L83.1,52.9L86,54L83.1,55.1L82,58L80.9,55.1L78,54L80.9,52.9Z" />
 </vector>

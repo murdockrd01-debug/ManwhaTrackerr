@@ -13,7 +13,7 @@ object AppIcons {
     class Option(val id: String, val label: String, val className: String, val bg: Int, val fg: Int)
 
     val all = listOf(
-        Option("classic", "Clásico", "IconClassic", R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground),
+        Option("classic", "Lectoon", "IconClassic", R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground),
         Option("night", "Medianoche", "IconNight", R.drawable.ic_bg_night, R.drawable.ic_launcher_foreground),
         Option("ocean", "Océano", "IconOcean", R.drawable.ic_bg_ocean, R.drawable.ic_launcher_foreground),
         Option("sunset", "Atardecer", "IconSunset", R.drawable.ic_bg_sunset, R.drawable.ic_launcher_foreground),

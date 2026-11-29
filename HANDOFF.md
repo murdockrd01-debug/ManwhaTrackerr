@@ -20,7 +20,7 @@ Lugar común donde Claude y ChatGPT dejan por escrito qué se hizo, qué falta y
 - El APK se publica como `ManhwaTracker.apk`: **no cambiar ese nombre**, la actualización dentro de la app lo busca.
 - `applicationId` sigue siendo `com.manhwatracker.app` (el nombre visible es Lectoon): cambiarlo rompería las actualizaciones y los datos.
 
-## Estado actual (v5.36.0, 2026-11-27)
+## Estado actual (v5.37.0, 2026-11-27)
 
 La app compila (GitHub Actions, última compilación verificada en GitHub Actions). Funciones recientes: buscador general en todas las fuentes, fuentes favoritas/ocultas, lector con zoom, paso automático al siguiente capítulo con precarga, descargas sin internet (incluida la descarga automática de los siguientes), contador de capítulos sin leer, filtros guardados por fuente, importación de copias `.tachibk`, casita ⌂ para volver a Fuentes, repositorio de extensiones de fábrica (keiyoushi).
 
@@ -78,6 +78,7 @@ Objetivo del dueño: que el modo estudio sirva para **aprender de verdad**, no p
 
 ## Registro de trabajo
 
+- 2026-11-29 — v5.37.0: icono base nuevo (`drawable/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`): L = página + lomo de libro, degradado #4B2BFF→#9A2BFF→#FF4D8D, destellos #FFD76A. Los alias Night/Ocean/Sunset reutilizan el primer plano nuevo; Words y Manga no cambian. La opción "Clásico" pasa a llamarse "Lectoon" (el id `classic` y el alias `IconClassic` siguen igual para no romper el cambio de icono). Sin verificar en teléfono (el aspecto se revisó solo en una vista previa SVG equivalente).
 - 2026-11-29 — v5.36.0: fila "Apoyar el proyecto" en Más (`MoreScreen.kt`) con diálogo para abrir Ko-fi (`https://ko-fi.com/lectoon`) o PayPal (`https://paypal.me/lectoon`); enlaces en `data/Support.kt` (prueba `SupportTest`). Solo abre el navegador; sin permisos nuevos. Sin verificar en teléfono. Nota: si la app se publica en Google Play, revisar sus políticas sobre donaciones.
 - 2026-11-28 — v5.35.4: el resultado del cambio de icono (confirmado o no por Android) se muestra en una tarjeta fija en `IconScreen` en vez de un Toast. Los textos de ese aviso ya no pasan por `TrData` (quedaron claves viejas sin uso, inofensivas).
 - 2026-11-28 — v5.35.3: el usuario reporta que elegir un icono (Manga) no cambia nada. Revisado: los 6 alias están en el APK publicado y `AppIcons.set` es correcto (activa el nuevo y apaga los demás, sin permisos). Sin causa en el código; se sospecha del lanzador del teléfono. Se añadió `AppIcons.isApplied` + aviso al elegir para diagnosticar (si Android confirma y no se ve = lanzador; si no confirma = problema real). Pendiente: saber marca/lanzador del teléfono y el aviso que sale. Posible respaldo si hace falta: acceso directo fijado con el icono elegido.
