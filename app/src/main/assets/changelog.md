@@ -1,3 +1,6 @@
+## 5.35.4
+- Cambio de icono: el resultado ahora se queda escrito en la pantalla (ya no es un aviso que desaparece rápido).
+
 ## 5.35.3
 - Cambio de icono: al elegir uno, la app ahora te avisa si Android confirmó el cambio o no, para saber si el problema es la pantalla de inicio del teléfono.
 

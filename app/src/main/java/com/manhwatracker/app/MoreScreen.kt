@@ -400,20 +400,29 @@ fun IconScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         var currentIcon by remember { mutableStateOf(AppIcons.current(context)) }
+        // Resultado del último cambio: se queda en pantalla (null = todavía no se cambió nada; true/false = lo que dijo Android).
+        var applied by remember { mutableStateOf<Boolean?>(null) }
         AppIcons.all.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { o ->
                     IconChoice(o, o.id == currentIcon.id, Modifier.weight(1f)) {
                         val ok = runCatching { AppIcons.set(context, o); AppIcons.isApplied(context, o) }.getOrDefault(false)
                         currentIcon = o
-                        android.widget.Toast.makeText(
-                            context,
-                            tr(if (ok) "Android confirmó el cambio. Si no lo ves, tu pantalla de inicio tarda en actualizarse: reinicia el teléfono." else "Android no aplicó el cambio de icono en este teléfono."),
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
+                        applied = ok
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        applied?.let { ok ->
+            Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+            )) {
+                Text(
+                    if (ok) "✓ Android confirmó el cambio a «${currentIcon.label}». Si no lo ves en la pantalla de inicio, es que tu teléfono tarda en actualizar los iconos: reinícialo."
+                    else "✗ Android no aplicó el cambio de icono en este teléfono.",
+                    modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
         Text(
