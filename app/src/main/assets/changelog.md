@@ -1,3 +1,6 @@
+## 5.35.3
+- Cambio de icono: al elegir uno, la app ahora te avisa si Android confirmó el cambio o no, para saber si el problema es la pantalla de inicio del teléfono.
+
 ## 5.35.2
 - Arreglo: si marcas un manga o manhwa como **+18** a mano (menú ⋮ de la ficha), su portada ahora se difumina siempre, aunque el filtro general de Apariencia esté apagado. Al quitar la marca vuelve a verse normal. Las que no marcaste siguen el filtro general, como antes.
 

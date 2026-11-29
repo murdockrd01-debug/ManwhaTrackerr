@@ -36,6 +36,10 @@ object AppIcons {
         } ?: all.first()
     }
 
+    /** ¿Confirma el sistema que este icono quedó activo? (si sí y no lo ves, el problema es la pantalla de inicio) */
+    fun isApplied(context: Context, option: Option): Boolean =
+        context.packageManager.getComponentEnabledSetting(component(context, option)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
     /** Activa primero el nuevo y después apaga los demás, para no quedarse nunca sin icono. */
     fun set(context: Context, option: Option) {
         val pm = context.packageManager
