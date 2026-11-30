@@ -1,3 +1,6 @@
+## 5.39.0
+- **Primeros pasos**: mientras no tengas ninguna extensión instalada, la pantalla de Fuentes muestra arriba una guía de 3 pasos y te sugiere fuentes conocidas (según el idioma de tu teléfono) con botón **Instalar**. En Leer, el aviso de "No hay extensiones" también explica los 3 pasos.
+
 ## 5.38.0
 - **Fuentes con anti-robot o que piden registro**: nuevo botón **🌐 Abrir sitio** (en la lista de una fuente, junto a Ajustes como "Sitio", y en los mensajes de error). Abre la web de la fuente dentro de la app para que resuelvas la verificación "eres humano" o inicies sesión. Las cookies que se guardan ahí las usa la fuente al volver y reintentar.
 - Las extensiones no cambian: solo se añade una forma de abrir el sitio.

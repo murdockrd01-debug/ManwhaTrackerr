@@ -34,6 +34,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import com.manhwatracker.app.data.Onboarding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -181,6 +182,11 @@ private fun SourcesScreen(onExit: () -> Unit) {
     val shown = remember(all, query, lang, showNsfw) { Sources.filter(all, query, lang, showNsfw) }
     // Se vuelve a leer lo instalado al cambiar tick (volver del instalador).
     val installed = remember(all, tick) { all.associate { it.pkg to SourcesStore.installedCode(ctx, it.pkg) } }
+    // Primer uso: mientras no haya ninguna extensión instalada, se muestra una guía corta con fuentes sugeridas.
+    val firstTime = Onboarding.isFirstTime(installed.values)
+    val starter = remember(all, installed) {
+        Onboarding.startHere(all, installed.filterValues { it != null }.keys, java.util.Locale.getDefault().language)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -222,6 +228,28 @@ private fun SourcesScreen(onExit: () -> Unit) {
                         }
                     }
                     Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text("Agregar repositorio") }
+                }
+            }
+        }
+
+        if (all.isNotEmpty() && firstTime) item(key = "start") {
+            Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("👋 Empieza aquí", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("1. Instala una fuente (una extensión): es de donde salen los manhwas y mangas.")
+                    Text("2. Vuelve a Leer y busca un título.")
+                    Text("3. Toca un capítulo para leer. ¡Listo!")
+                    if (starter.isNotEmpty()) {
+                        Text("Para empezar, te sugerimos:", fontWeight = FontWeight.SemiBold)
+                        starter.forEach { e ->
+                            ExtRow(
+                                e = e, iconUrl = origin[e.pkg]?.let { Sources.iconUrl(it, e) },
+                                state = Sources.state(e, installed[e.pkg]), progress = progress[e.pkg],
+                                onInstall = { install(e) }, onUninstall = { uninstall(e) },
+                                onTest = { ExtensionTestActivity.open(ctx, e.pkg) }
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -461,7 +461,9 @@ private fun HomeScreen(onSearch: (String) -> Unit, onExit: () -> Unit, onOpen: (
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No hay extensiones instaladas", fontWeight = FontWeight.SemiBold)
-                    Text("Agrega un repositorio e instala una extensión en Fuentes, y vuelve aquí.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("1. Toca Ir a Fuentes e instala una extensión (te sugerimos una al principio de la lista).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("2. Vuelve aquí y busca un título.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("3. Toca un capítulo para leer.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = { SourcesActivity.open(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Ir a Fuentes") }
                 }
             }
