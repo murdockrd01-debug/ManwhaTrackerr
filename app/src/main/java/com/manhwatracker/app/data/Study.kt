@@ -123,6 +123,27 @@ object Prefs {
         p(c).edit().putBoolean("grid", on).apply()
     }
 
+    // ---- Sincronizar entre dispositivos (ver DeviceSync)
+    fun syncEnabled(c: Context): Boolean = p(c).getBoolean("sync_enabled", false)
+    fun setSyncEnabled(c: Context, on: Boolean) { p(c).edit().putBoolean("sync_enabled", on).apply() }
+    /** Identificador de este dispositivo (se crea una vez y no cambia). */
+    fun deviceId(c: Context): String {
+        p(c).getString("device_id", null)?.let { return it }
+        val id = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
+        p(c).edit().putString("device_id", id).apply()
+        return id
+    }
+    fun syncSeen(c: Context): Set<String> = p(c).getStringSet("sync_seen", emptySet())?.toSet() ?: emptySet()
+    fun setSyncSeen(c: Context, v: Set<String>) { p(c).edit().putStringSet("sync_seen", v).apply() }
+    fun syncHash(c: Context): String? = p(c).getString("sync_hash", null)
+    fun setSyncHash(c: Context, v: String?) { p(c).edit().putString("sync_hash", v).apply() }
+    fun syncLastAt(c: Context): Long = p(c).getLong("sync_last_at", 0L)
+    fun syncOthers(c: Context): Int = p(c).getInt("sync_others", 0)
+    fun syncError(c: Context): String? = p(c).getString("sync_error", null)
+    fun setSyncResult(c: Context, at: Long, others: Int, error: String?) {
+        p(c).edit().putLong("sync_last_at", at).putInt("sync_others", others).putString("sync_error", error).apply()
+    }
+
     // ---- Copia automática de mis datos (ver AutoSync)
     fun backupFolder(c: Context): String? = p(c).getString("backup_folder", null)
     fun setBackupFolder(c: Context, uri: String?) {

@@ -1,3 +1,8 @@
+## 5.40.0
+- **Sincronizar entre dispositivos** (celular y tablet, o dos celulares): en Más → Sincronización, elige la misma carpeta de tu nube (Google Drive, Dropbox, OneDrive…) en cada dispositivo y activa "Sincronizar con mis otros dispositivos". La app mezcla sola los datos al abrirla y al salir, sin borrar nada.
+- Se unen biblioteca, capítulos (gana el más avanzado), palabras de estudio y estadísticas.
+- Importante: lo que borres en un dispositivo puede volver desde el otro. Las extensiones y las descargas no se sincronizan.
+
 ## 5.39.0
 - **Primeros pasos**: mientras no tengas ninguna extensión instalada, la pantalla de Fuentes muestra arriba una guía de 3 pasos y te sugiere fuentes conocidas (según el idioma de tu teléfono) con botón **Instalar**. En Leer, el aviso de "No hay extensiones" también explica los 3 pasos.
 

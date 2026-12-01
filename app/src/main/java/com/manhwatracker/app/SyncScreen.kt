@@ -54,6 +54,40 @@ fun SyncScreen(vm: MainViewModel) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // ---------------- Sincronizar mis dispositivos
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Sincronizar mis dispositivos", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Para tener lo mismo en tu celular y tu tablet: en cada dispositivo elige LA MISMA carpeta de tu nube " +
+                        "(Google Drive, Dropbox, OneDrive…; la app de esa nube debe estar instalada) y activa esto. " +
+                        "Cada dispositivo guarda su archivo y mezcla los de los otros al abrir y al salir de la app. " +
+                        "Se unen biblioteca, capítulos (gana el más avanzado), palabras y estadísticas. " +
+                        "Lo que borres en un dispositivo puede volver desde el otro.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (info.backupFolder == null) {
+                    Text("Primero elige la carpeta (abajo, en Copia automática).", style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { backupPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Elegir carpeta de la nube") }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sincronizar con mis otros dispositivos", Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = info.syncEnabled, onCheckedChange = { vm.setSyncEnabled(it) })
+                    }
+                    if (info.syncEnabled) {
+                        Text(
+                            if (info.syncLastAt > 0) "Última sincronización: ${formatTime(info.syncLastAt)} · otros dispositivos en la carpeta: ${info.syncOthers}"
+                            else "Todavía no se sincronizó.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        info.syncError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                        Button(onClick = { vm.syncNow() }, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar ahora") }
+                    }
+                    Text("Identificador de este dispositivo: ${info.deviceId}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
         // ---------------- Copia propia
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

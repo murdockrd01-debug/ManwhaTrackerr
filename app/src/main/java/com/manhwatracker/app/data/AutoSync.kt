@@ -84,7 +84,7 @@ object AutoSync {
 
     // ---------------------------------------------------------------- Copia propia
 
-    private fun createFile(context: Context, tree: Uri, name: String): Uri? {
+    internal fun createFile(context: Context, tree: Uri, name: String): Uri? {
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         return DocumentsContract.createDocument(context.contentResolver, parent, "application/json", name)
     }

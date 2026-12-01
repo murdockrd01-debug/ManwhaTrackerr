@@ -114,7 +114,17 @@ object OwnBackup {
 
     // ---------------------------------------------------------------- Restaurar
 
-    suspend fun restore(context: Context, uri: Uri): RestoreResult {
+    /**
+     * Capítulo que queda al mezclar. En una copia restaurada a mano gana la copia más reciente;
+     * al sincronizar entre dispositivos nunca se retrocede (gana el capítulo más alto).
+     */
+    internal fun mergedChapter(existing: Double, incoming: Double, incomingNewer: Boolean, sync: Boolean): Double = when {
+        sync -> maxOf(existing, incoming)
+        incomingNewer -> incoming
+        else -> existing
+    }
+
+    suspend fun restore(context: Context, uri: Uri, sync: Boolean = false): RestoreResult {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw BackupFormatException("No se pudo abrir el archivo")
 
@@ -152,7 +162,7 @@ object OwnBackup {
                     // Gana la copia más reciente de cada manhwa.
                     db.dao().update(
                         existing.copy(
-                            lastChapter = b.lastChapter,
+                            lastChapter = mergedChapter(existing.lastChapter, b.lastChapter, true, sync),
                             totalChapters = maxOf(existing.totalChapters, b.totalChapters),
                             status = b.status,
                             coverUrl = b.coverUrl ?: existing.coverUrl,
@@ -165,10 +175,14 @@ object OwnBackup {
                         )
                     )
                     mUpdated++
-                } else if ((existing.rating == 0 && b.rating > 0) || (existing.review == null && b.review != null)) {
-                    // La copia es más vieja, pero trae una nota o comentario que aquí faltaba.
+                } else if ((existing.rating == 0 && b.rating > 0) || (existing.review == null && b.review != null) ||
+                    (sync && b.lastChapter > existing.lastChapter)
+                ) {
+                    // La copia es más vieja, pero trae una nota o comentario que aquí faltaba
+                    // (o, al sincronizar, un capítulo más avanzado).
                     db.dao().update(
                         existing.copy(
+                            lastChapter = mergedChapter(existing.lastChapter, b.lastChapter, false, sync),
                             rating = if (existing.rating == 0) b.rating else existing.rating,
                             review = existing.review ?: b.review
                         )

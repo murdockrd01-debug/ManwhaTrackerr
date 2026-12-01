@@ -114,12 +114,15 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this)[MainViewModel::class.java].also {
             it.syncAniList()
         }
+        // Trae lo nuevo de tus otros dispositivos (si activaste la sincronización).
+        com.manhwatracker.app.data.DeviceSync.inBackground(this)
     }
 
     /** Al salir de la app se guarda la copia automática (si hay carpeta elegida y ya toca). */
     override fun onStop() {
         super.onStop()
         com.manhwatracker.app.data.AutoSync.backupInBackground(this)
+        com.manhwatracker.app.data.DeviceSync.inBackground(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

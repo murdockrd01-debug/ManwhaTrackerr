@@ -44,7 +44,12 @@ data class SyncInfo(
     val backupFolder: String?,
     val backupLastName: String?,
     val backupLastAt: Long,
-    val backupError: String?
+    val backupError: String?,
+    val syncEnabled: Boolean = false,
+    val syncLastAt: Long = 0L,
+    val syncOthers: Int = 0,
+    val syncError: String? = null,
+    val deviceId: String = ""
 )
 
 /** Aviso con botón "Deshacer" tras sumar un capítulo. [previous] es el manhwa tal como estaba antes. */
@@ -279,7 +284,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             backupFolder = Prefs.backupFolder(c)?.let { AutoSync.folderLabel(Uri.parse(it)) },
             backupLastName = Prefs.lastBackupName(c),
             backupLastAt = Prefs.lastBackupAt(c),
-            backupError = Prefs.backupError(c)
+            backupError = Prefs.backupError(c),
+            syncEnabled = Prefs.syncEnabled(c),
+            syncLastAt = Prefs.syncLastAt(c),
+            syncOthers = Prefs.syncOthers(c),
+            syncError = Prefs.syncError(c),
+            deviceId = Prefs.deviceId(c)
         )
     }
 
@@ -304,6 +314,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Prefs.setBackupFolder(c, null)
         Prefs.setBackupError(c, null)
         refreshSync()
+    }
+
+    /** Activa o apaga la sincronización con otros dispositivos. Al activarla sincroniza enseguida. */
+    fun setSyncEnabled(on: Boolean) {
+        val c = getApplication<Application>()
+        Prefs.setSyncEnabled(c, on)
+        refreshSync()
+        if (on) syncNow()
+    }
+
+    /** Sincroniza ahora con los otros dispositivos y avisa el resultado. */
+    fun syncNow() {
+        val c = getApplication<Application>()
+        viewModelScope.launch {
+            try {
+                val r = DeviceSync.syncNow(c, force = true)
+                _message.value = when {
+                    r == null -> "Primero elige una carpeta"
+                    r.imported > 0 -> "Sincronizado: se mezclaron datos de ${r.imported} " + (if (r.imported == 1) "archivo" else "archivos")
+                    r.others == 0 -> "Datos guardados. Aún no hay otros dispositivos en esa carpeta"
+                    else -> "Todo al día con tus otros dispositivos"
+                }
+            } catch (e: Exception) {
+                Prefs.setSyncResult(c, System.currentTimeMillis(), Prefs.syncOthers(c), "La sincronización falló. Revisa la carpeta.")
+                _message.value = "No pude sincronizar con esa carpeta"
+            }
+            refreshSync()
+        }
     }
 
     /** Guarda una copia propia ahora mismo en la carpeta elegida. */
