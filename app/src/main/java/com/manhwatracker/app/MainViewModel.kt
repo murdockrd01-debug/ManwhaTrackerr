@@ -10,6 +10,7 @@ import com.manhwatracker.app.data.DiscoverDisk
 import com.manhwatracker.app.data.ListImport
 import com.manhwatracker.app.data.AniList
 import com.manhwatracker.app.data.AutoSync
+import com.manhwatracker.app.data.DeviceSync
 import com.manhwatracker.app.data.AppDatabase
 import com.manhwatracker.app.data.BackupFormatException
 import com.manhwatracker.app.data.BackupImporter
