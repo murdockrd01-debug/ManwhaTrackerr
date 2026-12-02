@@ -88,6 +88,9 @@ fun SyncScreen(vm: MainViewModel) {
             }
         }
 
+        // ---------------- Sincronizar por wifi
+        LanSyncCard()
+
         // ---------------- Copia propia
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

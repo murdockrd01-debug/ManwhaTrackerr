@@ -127,7 +127,14 @@ object OwnBackup {
     suspend fun restore(context: Context, uri: Uri, sync: Boolean = false): RestoreResult {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw BackupFormatException("No se pudo abrir el archivo")
+        return restoreBytes(context, bytes, sync)
+    }
 
+    /** Los datos de esta app como bytes (para mandarlos a otro dispositivo). */
+    suspend fun toBytes(context: Context): ByteArray = build(context).toString().toByteArray(Charsets.UTF_8)
+
+    /** Mezcla una copia ya leída en memoria con lo que hay (misma lógica que restaurar un archivo). */
+    suspend fun restoreBytes(context: Context, bytes: ByteArray, sync: Boolean = false): RestoreResult {
         val root = try {
             JSONObject(bytes.toString(Charsets.UTF_8))
         } catch (e: JSONException) {

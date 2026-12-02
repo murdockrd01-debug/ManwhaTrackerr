@@ -123,6 +123,10 @@ object Prefs {
         p(c).edit().putBoolean("grid", on).apply()
     }
 
+    // ---- Sincronización por wifi (ver LanSync): última dirección usada
+    fun lanAddress(c: Context): String = p(c).getString("lan_address", "") ?: ""
+    fun setLanAddress(c: Context, v: String) { p(c).edit().putString("lan_address", v).apply() }
+
     // ---- Sincronizar entre dispositivos (ver DeviceSync)
     fun syncEnabled(c: Context): Boolean = p(c).getBoolean("sync_enabled", false)
     fun setSyncEnabled(c: Context, on: Boolean) { p(c).edit().putBoolean("sync_enabled", on).apply() }

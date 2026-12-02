@@ -1,0 +1,152 @@
+package com.manhwatracker.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.manhwatracker.app.data.LanAddress
+import com.manhwatracker.app.data.LanCrypto
+import com.manhwatracker.app.data.LanSync
+import com.manhwatracker.app.data.Prefs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+private enum class LanMode { NONE, HOST, CONNECT }
+
+/** Texto (en español) para cada resultado de la sincronización por wifi. */
+internal fun lanOutcomeText(o: LanSync.Outcome): String = when (o) {
+    is LanSync.Outcome.Ok -> {
+        val r = o.result
+        val changes = r.manhwasAdded + r.manhwasUpdated + r.wordsAdded + r.wordsUpdated
+        if (changes == 0) "✓ Listo: los dos dispositivos ya estaban iguales."
+        else "✓ Sincronizado: ${r.manhwasAdded + r.manhwasUpdated} manhwas y ${r.wordsAdded + r.wordsUpdated} palabras nuevas o actualizadas aquí."
+    }
+    LanSync.Outcome.WrongCode -> "El código no coincide. Revisa los 6 números en el otro dispositivo."
+    LanSync.Outcome.TooManyTries -> "Demasiados intentos con un código equivocado. Empieza de nuevo."
+    LanSync.Outcome.Unreachable -> "No pude conectarme. Revisa que los dos estén en la misma wifi, que la dirección sea la correcta y que el otro siga mostrando el código."
+    LanSync.Outcome.Timeout -> "Se acabó el tiempo de espera. Inténtalo otra vez."
+    LanSync.Outcome.Cancelled -> "Cancelado."
+    is LanSync.Outcome.Error -> o.message
+}
+
+/** Sincroniza dos dispositivos por la misma wifi, sin nube: uno muestra un código y el otro se conecta con él. */
+@Composable
+fun LanSyncCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    var mode by remember { mutableStateOf(LanMode.NONE) }
+    var pin by remember { mutableStateOf("") }
+    var addresses by remember { mutableStateOf(emptyList<String>()) }
+    var address by remember { mutableStateOf(Prefs.lanAddress(ctx)) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+
+    // Mientras se espera o se conecta, la pantalla no se apaga; al salir se cancela todo.
+    DisposableEffect(mode, busy) {
+        view.keepScreenOn = mode == LanMode.HOST || busy
+        onDispose { view.keepScreenOn = false }
+    }
+    DisposableEffect(Unit) { onDispose { job?.cancel() } }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sincronizar por wifi (sin nube)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Para dos dispositivos que estén juntos en la misma wifi. En uno toca \"Mostrar código\"; en el otro, \"Conectar\" " +
+                    "y escribe la dirección y el código que aparecen. Los datos viajan cifrados con ese código y se mezclan " +
+                    "igual que en la sincronización por nube (gana el capítulo más avanzado y no se borra nada). " +
+                    "Los dos deben tener esta pantalla abierta.",
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            when (mode) {
+                LanMode.NONE -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        result = null
+                        pin = LanCrypto.newPin()
+                        addresses = LanSync.localAddresses()
+                        mode = LanMode.HOST
+                        job = scope.launch {
+                            val o = LanSync.host(ctx, pin)
+                            result = lanOutcomeText(o)
+                            mode = LanMode.NONE
+                        }
+                    }) { Text("Mostrar código") }
+                    OutlinedButton(onClick = { result = null; mode = LanMode.CONNECT }) { Text("Conectar") }
+                }
+
+                LanMode.HOST -> {
+                    Text("Código", style = MaterialTheme.typography.labelMedium)
+                    Text(pin.chunked(3).joinToString(" "), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        if (addresses.isEmpty()) "No encontré la dirección de este dispositivo. ¿Estás conectado a una wifi?"
+                        else "Dirección: " + addresses.joinToString("  ·  "),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp)
+                        Text("Esperando al otro dispositivo (hasta 3 minutos)…", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+                }
+
+                LanMode.CONNECT -> {
+                    OutlinedTextField(
+                        value = address, onValueChange = { address = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Dirección del otro dispositivo") }, placeholder = { Text("192.168.1.20") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), enabled = !busy
+                    )
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it.filter { c -> c.isDigit() }.take(LanCrypto.PIN_DIGITS) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Código de 6 números") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), enabled = !busy
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(enabled = !busy && address.isNotBlank() && LanCrypto.isValidPin(code), onClick = {
+                            busy = true; result = null
+                            Prefs.setLanAddress(ctx, address.trim())
+                            job = scope.launch {
+                                val o = LanSync.connect(ctx, address, code)
+                                result = lanOutcomeText(o)
+                                busy = false
+                                if (o is LanSync.Outcome.Ok) mode = LanMode.NONE
+                            }
+                        }) { Text("Sincronizar") }
+                        if (busy) CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp)
+                        TextButton(enabled = !busy, onClick = { mode = LanMode.NONE }) { Text("Cancelar") }
+                    }
+                    Text("Puerto: ${LanAddress.PORT} (se usa solo; no hace falta escribirlo)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            result?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+        }
+    }
+}
