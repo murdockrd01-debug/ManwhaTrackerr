@@ -14,8 +14,8 @@ android {
         applicationId = "com.manhwatracker.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 113
-        versionName = "5.43.0"
+        versionCode = 114
+        versionName = "5.44.0"
     }
 
     // Clave fija: así cada APK nuevo se instala encima del anterior sin desinstalar.
@@ -106,6 +106,9 @@ dependencies {
 
     // Leer texto de imágenes (en el teléfono, sin internet)
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Código QR para emparejar la sincronización por wifi: dibujar (zxing) y escanear (lector de Google, sin permiso de cámara).
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     testImplementation("junit:junit:4.13.2")
 }

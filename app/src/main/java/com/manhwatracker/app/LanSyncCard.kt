@@ -1,6 +1,8 @@
 package com.manhwatracker.app
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -32,9 +35,14 @@ import com.manhwatracker.app.data.LanAddress
 import com.manhwatracker.app.data.FoundDevice
 import com.manhwatracker.app.data.LanCrypto
 import com.manhwatracker.app.data.LanDiscovery
+import com.manhwatracker.app.data.LanQr
 import com.manhwatracker.app.data.LanSync
 import com.manhwatracker.app.data.Prefs
 import kotlinx.coroutines.Job
+import android.widget.Toast
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
 private enum class LanMode { NONE, HOST, CONNECT }
@@ -53,6 +61,16 @@ internal fun lanOutcomeText(o: LanSync.Outcome): String = when (o) {
     LanSync.Outcome.Timeout -> "Se acabó el tiempo de espera. Inténtalo otra vez."
     LanSync.Outcome.Cancelled -> "Cancelado."
     is LanSync.Outcome.Error -> o.message
+}
+
+/** Prueba cada dirección en orden y se queda con el primer resultado que no sea "no pude conectarme". */
+private suspend fun connectAny(ctx: android.content.Context, hosts: List<String>, pin: String): LanSync.Outcome {
+    var last: LanSync.Outcome = LanSync.Outcome.Unreachable
+    for (h in hosts) {
+        last = LanSync.connect(ctx, h, pin)
+        if (last !is LanSync.Outcome.Unreachable) return last
+    }
+    return last
 }
 
 /** Sincroniza dos dispositivos por la misma wifi, sin nube: uno muestra un código y el otro se conecta con él. */
@@ -125,6 +143,11 @@ fun LanSyncCard() {
                         else "Dirección: " + addresses.joinToString("  ·  "),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium
                     )
+                    val qr = remember(pin, addresses) { if (addresses.isEmpty()) null else qrBitmap(LanQr.encode(addresses, pin)) }
+                    if (qr != null) {
+                        Text("O escanea este QR desde el otro dispositivo (Conectar → Escanear QR):", style = MaterialTheme.typography.bodySmall)
+                        Image(bitmap = qr.asImageBitmap(), contentDescription = "Código QR", modifier = Modifier.size(200.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp)
                         Text("Esperando al otro dispositivo (hasta 3 minutos)…", style = MaterialTheme.typography.bodySmall)
@@ -133,6 +156,28 @@ fun LanSyncCard() {
                 }
 
                 LanMode.CONNECT -> {
+                    OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                        GmsBarcodeScanning.getClient(ctx, opts).startScan()
+                            .addOnSuccessListener { bc ->
+                                val data = LanQr.parse(bc.rawValue)
+                                if (data == null) {
+                                    Toast.makeText(ctx, tr("Ese QR no es de Lectoon."), Toast.LENGTH_LONG).show()
+                                } else {
+                                    address = data.hosts.first(); code = data.pin
+                                    busy = true; result = null
+                                    job = scope.launch {
+                                        val o = connectAny(ctx, data.hosts, data.pin)
+                                        result = lanOutcomeText(o)
+                                        busy = false
+                                        if (o is LanSync.Outcome.Ok) mode = LanMode.NONE
+                                    }
+                                }
+                            }
+                            .addOnFailureListener {
+                                Toast.makeText(ctx, tr("No se pudo abrir el escáner. Escribe la dirección y el código a mano."), Toast.LENGTH_LONG).show()
+                            }
+                    }) { Text("📷 Escanear QR") }
                     if (nearby.isEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp)

@@ -1,3 +1,6 @@
+## 5.44.0
+- **Sincronizar por wifi con código QR**: en el dispositivo que toca "Mostrar código" ahora aparece un QR. En el otro, toca "Conectar → 📷 Escanear QR" y se conecta solo, sin escribir nada. La lista de dispositivos encontrados y escribir la dirección a mano siguen funcionando. El escáner usa los servicios de Google del teléfono; si no está disponible, la app te lo dice y puedes usar la forma de antes.
+
 ## 5.43.0
 - **"Atrás" más corto en Explorar**: si abres una ficha, una fuente o una búsqueda que ya habías pasado (por ejemplo, buscar "en otras fuentes" y volver a la misma ficha), la app regresa a ese punto en vez de apilarla otra vez. Así ya no tienes que pulsar Atrás varias veces por los mismos sitios. La casita ⌂ sigue llevándote directo a Fuentes.
 
