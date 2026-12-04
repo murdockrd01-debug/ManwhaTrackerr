@@ -214,6 +214,16 @@
                 android:resource="@xml/capture_service" />
         </service>
         <service
+            android:name=".ext.UpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Ventana invisible que abre el instalador al tocar el aviso "Actualización lista". -->
+        <activity
+            android:name=".UpdateInstallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
             android:name=".ext.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

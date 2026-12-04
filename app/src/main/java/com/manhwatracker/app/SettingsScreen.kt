@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manhwatracker.app.data.Prefs
 import com.manhwatracker.app.data.UpdateCheck
+import com.manhwatracker.app.data.UpdateState
+import com.manhwatracker.app.data.UpdateStatus
+import com.manhwatracker.app.ext.UpdateService
 import kotlinx.coroutines.launch
 
 @Composable
@@ -246,8 +250,12 @@ private fun UpdatesPage() {
     var found by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<String?>(null) }
     var showCurrent by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<Float?>(null) }
-    var apk by remember { mutableStateOf<java.io.File?>(null) }
+    // La descarga vive en un servicio (UpdateService): sigue aunque salgas de esta pantalla o de la app.
+    val upd by UpdateState.status.collectAsState()
+    val progress: Float? = (upd as? UpdateStatus.Downloading)?.progress
+    val apk: java.io.File? = (upd as? UpdateStatus.Ready)?.file
+    var startedHere by remember { mutableStateOf(false) }
+    val notifAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { UpdateService.start(ctx) }
 
     fun runCheck() {
         checking = true
@@ -271,6 +279,12 @@ private fun UpdatesPage() {
         }
     }
 
+    // Si la descarga termina mientras miras esta pantalla, se abre el instalador; si falló, se avisa.
+    androidx.compose.runtime.LaunchedEffect(upd) {
+        if (upd is UpdateStatus.Ready && startedHere) { startedHere = false; installNow() }
+        if (upd is UpdateStatus.Failed) { status = "No se pudo descargar. Revisa tu internet."; startedHere = false; UpdateState.status.value = UpdateStatus.Idle }
+    }
+
     // Al abrir Ajustes se busca solo, para que el botón de descargar ya esté listo.
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Prefs.updateCheck(ctx)) runCheck() }
 
@@ -290,24 +304,26 @@ private fun UpdatesPage() {
                     Button(onClick = { installNow() }) { Text("Instalar") }
                 } else if (found) {
                     Button(enabled = progress == null, onClick = {
-                        progress = 0f
                         status = null
-                        scope.launch {
-                            val f = UpdateCheck.download(ctx) { progress = it }
-                            progress = null
-                            if (f == null) status = "No se pudo descargar. Revisa tu internet."
-                            else { apk = f; installNow() }
-                        }
+                        startedHere = true
+                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) notifAsk.launch(android.Manifest.permission.POST_NOTIFICATIONS) else UpdateService.start(ctx)
                     }) { Text("Descargar e instalar") }
                 }
             }
             progress?.let { p ->
                 if (p >= 0f) {
                     androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    Text("Descargando… ${(p * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Text(UpdateState.label(p), style = MaterialTheme.typography.bodySmall)
                 } else {
                     androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
+                Text(
+                    "Puedes salir de esta pantalla o de la app y usar otras: la descarga sigue y te avisamos cuando esté lista.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(onClick = { UpdateService.cancel(ctx); startedHere = false }) { Text("Cancelar descarga") }
             }
             if (found) notes?.let {
                 Text("Novedades:", style = MaterialTheme.typography.labelLarge)

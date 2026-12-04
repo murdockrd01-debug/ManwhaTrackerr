@@ -1,3 +1,7 @@
+## 5.45.0
+- **Actualizar en segundo plano**: al tocar "Descargar e instalar" en Ajustes → Actualizaciones, la descarga sigue aunque salgas de la pantalla, cierres la app o uses otras apps. Verás una notificación con el avance (y un botón Cancelar). Al terminar aparece "Actualización lista": tócala para instalar. Android siempre pide que confirmes la instalación, eso no se puede saltar.
+- En Android 13 o más nuevo, la app te pedirá permiso para mostrar notificaciones la primera vez (si lo rechazas, la descarga igual sigue, solo que sin aviso).
+
 ## 5.44.0
 - **Sincronizar por wifi con código QR**: en el dispositivo que toca "Mostrar código" ahora aparece un QR. En el otro, toca "Conectar → 📷 Escanear QR" y se conecta solo, sin escribir nada. La lista de dispositivos encontrados y escribir la dirección a mano siguen funcionando. El escáner usa los servicios de Google del teléfono; si no está disponible, la app te lo dice y puedes usar la forma de antes.
 

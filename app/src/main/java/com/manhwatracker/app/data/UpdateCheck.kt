@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -73,6 +74,7 @@ object UpdateCheck {
                 out.outputStream().use { o ->
                     val buf = ByteArray(32 * 1024)
                     while (true) {
+                        ensureActive()
                         val n = input.read(buf)
                         if (n < 0) break
                         o.write(buf, 0, n)
