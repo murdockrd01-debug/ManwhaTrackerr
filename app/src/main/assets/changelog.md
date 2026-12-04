@@ -1,3 +1,6 @@
+## 5.42.0
+- **Sincronizar por wifi, más fácil**: al tocar "Conectar", la app busca sola los dispositivos que estén mostrando su código y aparecen en una lista; toca el que quieras y solo escribe el código. Ya no hace falta escribir la dirección (aunque puedes seguir haciéndolo si no aparece).
+
 ## 5.41.0
 - **Sincronizar por wifi, sin nube**: en Más → Sincronización, tarjeta nueva. En un dispositivo toca "Mostrar código" (aparecen un código de 6 números y la dirección en tu red); en el otro toca "Conectar" y escribe esos dos datos. Los datos viajan cifrados con el código y se mezclan igual que en la sincronización por nube: gana el capítulo más avanzado, se juntan las palabras y no se borra nada.
 - Los dos dispositivos deben estar en la misma wifi y con esa pantalla abierta.

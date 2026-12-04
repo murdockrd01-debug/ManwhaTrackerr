@@ -29,7 +29,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.manhwatracker.app.data.LanAddress
+import com.manhwatracker.app.data.FoundDevice
 import com.manhwatracker.app.data.LanCrypto
+import com.manhwatracker.app.data.LanDiscovery
 import com.manhwatracker.app.data.LanSync
 import com.manhwatracker.app.data.Prefs
 import kotlinx.coroutines.Job
@@ -67,6 +69,19 @@ fun LanSyncCard() {
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var nearby by remember { mutableStateOf(emptyList<FoundDevice>()) }
+    val discovery = remember { LanDiscovery(ctx) }
+
+    // Anunciar al mostrar el código y buscar al conectar; siempre se detiene al cambiar de modo o salir.
+    DisposableEffect(mode) {
+        nearby = emptyList()
+        when (mode) {
+            LanMode.HOST -> discovery.advertise()
+            LanMode.CONNECT -> discovery.startSearch { list -> view.post { nearby = list } }
+            LanMode.NONE -> {}
+        }
+        onDispose { discovery.stopAll() }
+    }
 
     // Mientras se espera o se conecta, la pantalla no se apaga; al salir se cancela todo.
     DisposableEffect(mode, busy) {
@@ -80,7 +95,7 @@ fun LanSyncCard() {
             Text("Sincronizar por wifi (sin nube)", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Para dos dispositivos que estén juntos en la misma wifi. En uno toca \"Mostrar código\"; en el otro, \"Conectar\" " +
-                    "y escribe la dirección y el código que aparecen. Los datos viajan cifrados con ese código y se mezclan " +
+                    "y elige el dispositivo que aparece (o escribe la dirección) y el código. Los datos viajan cifrados con ese código y se mezclan " +
                     "igual que en la sincronización por nube (gana el capítulo más avanzado y no se borra nada). " +
                     "Los dos deben tener esta pantalla abierta.",
                 style = MaterialTheme.typography.bodySmall
@@ -118,6 +133,22 @@ fun LanSyncCard() {
                 }
 
                 LanMode.CONNECT -> {
+                    if (nearby.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp)
+                            Text(
+                                "Buscando dispositivos que estén mostrando su código… Si no aparece, escribe la dirección a mano.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    } else {
+                        Text("Encontrados (toca para elegir):", style = MaterialTheme.typography.labelMedium)
+                        nearby.forEach { d ->
+                            OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { address = d.address }) {
+                                Text(d.name + "  ·  " + d.address)
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = address, onValueChange = { address = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         label = { Text("Dirección del otro dispositivo") }, placeholder = { Text("192.168.1.20") },
