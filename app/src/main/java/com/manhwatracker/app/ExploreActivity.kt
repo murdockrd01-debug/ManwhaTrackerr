@@ -147,6 +147,15 @@ private sealed class Screen {
     class Read(val src: Source, val pkg: String, val manga: SManga, val chapters: List<SChapter>, val index: Int, val linkTitle: String? = null, val startPos: Pair<Int, Int>? = null, val genre: String? = null) : Screen()
 }
 
+/** Clave para no apilar dos veces la misma pantalla (ver NavStack). El lector no se repite nunca de esta forma. */
+private fun Screen.navKey(): String? = when (this) {
+    is Screen.Browse -> com.manhwatracker.app.data.NavStack.browseKey(src.id)
+    is Screen.Detail -> com.manhwatracker.app.data.NavStack.detailKey(src.id, pkg, manga.url)
+    is Screen.Search -> com.manhwatracker.app.data.NavStack.searchKey(query)
+    else -> null
+}
+
+
 /** Devuelve una función que pide el permiso de notificaciones (Android 13+) si aún no lo tienes; sirve para ver el avance de las descargas. */
 @Composable
 private fun rememberNotifAsk(): () -> Unit {
@@ -279,7 +288,8 @@ private fun ExploreRoot(openTitle: String?, openChapter: Double, onExit: () -> U
             is Screen.Detail -> ExploreMemory.saveManga(ctx, s.pkg, s.src.id, s.manga, s.linkTitle)
             else -> {}
         }
-        stack = stack + s
+        val keep = com.manhwatracker.app.data.NavStack.keepCount(stack.map { it.navKey() }, s.navKey())
+        stack = stack.take(keep) + s
     }
     fun pop() { if (stack.size > 1) stack = stack.dropLast(1) else onExit() }
     fun goHome() { stack = listOf(Screen.Home) }

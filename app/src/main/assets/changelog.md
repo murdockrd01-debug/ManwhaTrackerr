@@ -1,3 +1,6 @@
+## 5.43.0
+- **"Atrás" más corto en Explorar**: si abres una ficha, una fuente o una búsqueda que ya habías pasado (por ejemplo, buscar "en otras fuentes" y volver a la misma ficha), la app regresa a ese punto en vez de apilarla otra vez. Así ya no tienes que pulsar Atrás varias veces por los mismos sitios. La casita ⌂ sigue llevándote directo a Fuentes.
+
 ## 5.42.0
 - **Sincronizar por wifi, más fácil**: al tocar "Conectar", la app busca sola los dispositivos que estén mostrando su código y aparecen en una lista; toca el que quieras y solo escribe el código. Ya no hace falta escribir la dirección (aunque puedes seguir haciéndolo si no aparece).
 
