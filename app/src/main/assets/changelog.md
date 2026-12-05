@@ -1,3 +1,6 @@
+## 5.45.1
+- Orden interno: el código de Explorar (inicio, fuente, ficha, lector) se separó en archivos más pequeños para que sea más seguro de mantener. No cambia nada de lo que ves ni de cómo funciona.
+
 ## 5.45.0
 - **Actualizar en segundo plano**: al tocar "Descargar e instalar" en Ajustes → Actualizaciones, la descarga sigue aunque salgas de la pantalla, cierres la app o uses otras apps. Verás una notificación con el avance (y un botón Cancelar). Al terminar aparece "Actualización lista": tócala para instalar. Android siempre pide que confirmes la instalación, eso no se puede saltar.
 - En Android 13 o más nuevo, la app te pedirá permiso para mostrar notificaciones la primera vez (si lo rechazas, la descarga igual sigue, solo que sin aviso).

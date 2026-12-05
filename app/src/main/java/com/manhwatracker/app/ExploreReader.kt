@@ -1,0 +1,511 @@
+package com.manhwatracker.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.manhwatracker.app.data.ChapterPick
+import com.manhwatracker.app.data.LibraryAdd
+import com.manhwatracker.app.data.Status
+import com.manhwatracker.app.data.ReaderProgress
+import com.manhwatracker.app.ext.ExtensionHost
+import com.manhwatracker.app.ext.OfflineDownloads
+import com.manhwatracker.app.ext.UpdateChecker
+import com.manhwatracker.app.ext.UpdateWorker
+import com.manhwatracker.app.ext.OfflineStore
+import com.manhwatracker.app.ext.OnlineStore
+import com.manhwatracker.app.data.OfflinePlan
+import kotlinx.coroutines.CancellationException
+import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+// ---------------- Lector en línea ----------------
+
+private sealed class PageState {
+    object Loading : PageState()
+    class Ready(val file: File, val ratio: Float) : PageState()
+    class Err(val msg: String) : PageState()
+}
+
+internal fun Context.findActivity(): android.app.Activity? {
+    var c = this
+    while (c is android.content.ContextWrapper) { if (c is android.app.Activity) return c; c = c.baseContext }
+    return null
+}
+
+@Composable
+internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: List<SChapter>, startIndex: Int, linkTitle: String?, startPos: Pair<Int, Int>?, genre: String?, onBack: () -> Unit, onHome: () -> Unit, onElsewhere: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val scope = rememberCoroutineScope()
+    var index by remember { mutableStateOf(startIndex) }
+    val chapter = chapters[index]
+    var pages by remember(index) { mutableStateOf<List<Page>?>(null) }
+    var failure by remember(index) { mutableStateOf<String?>(null) }
+    val states = remember(index) { mutableStateMapOf<Int, PageState>() }
+    // Una lista nueva por capítulo: si no, el capítulo siguiente heredaba la posición (al final) del anterior.
+    val listState = remember(index) { LazyListState() }
+    val total = pages?.size ?: 0
+    // Modo paginado: una página por pantalla (+1 página final con el botón de siguiente capítulo).
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { if (total > 0) total + 1 else 0 })
+    // Zoom con dos dedos del modo por páginas; vuelve al tamaño normal al cambiar de página o de capítulo.
+    var pz by remember { mutableStateOf(com.manhwatracker.app.data.PageZoom.T()) }
+    LaunchedEffect(pagerState.currentPage, index) { pz = com.manhwatracker.app.data.PageZoom.T() }
+    var mode by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerMode(ctx)) }
+    val paged = mode != com.manhwatracker.app.data.ReaderTap.VERTICAL
+    val rtl = mode == com.manhwatracker.app.data.ReaderTap.PAGED_RTL
+    var controls by remember { mutableStateOf(true) }
+    var pendingJump by remember(index) { mutableStateOf<Int?>(null) }
+    var startUsed by remember(index) { mutableStateOf(false) }
+    // true cuando ya se colocó la lista en su lugar (inicio o página guardada); antes de eso no se registra ni se guarda nada.
+    var positioned by remember(index) { mutableStateOf(false) }
+    val zoom = remember { ZoomState() }
+    var recorded by remember(index) { mutableStateOf(false) }
+    fun curIndex() = if (paged) pagerState.currentPage else listState.firstVisibleItemIndex
+
+    // "Bajar solos los siguientes": al empezar a leer un capítulo se piden los próximos 3 (solo si hay internet).
+    LaunchedEffect(index, positioned) {
+        if (!positioned || !com.manhwatracker.app.data.Prefs.autoNext(ctx)) return@LaunchedEffect
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        if (cm.activeNetwork == null) return@LaunchedEffect
+        val have = withContext(Dispatchers.IO) {
+            chapters.filter { OfflineStore.pageCount(ctx, OfflineStore.key(src.id, manga.url, it.url)) > 0 }.map { it.url }.toSet()
+        }
+        val idx = OfflinePlan.autoNext(chapters.map { it.url }, have, index, OfflinePlan.AUTO_NEXT)
+        if (idx.isNotEmpty()) OfflineDownloads.enqueue(ctx, src, pkg, manga, idx.map { chapters[it] })
+    }
+
+    // Pantalla encendida mientras lees; al ocultar los controles también se ocultan las barras del sistema.
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    DisposableEffect(controls) {
+        val w = ctx.findActivity()?.window
+        val c = w?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        if (!controls) {
+            c?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else c?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose { c?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+
+    // Si empiezas a leer algo que no tenías, se agrega a tus manhwas (en "Leyendo").
+    LaunchedEffect(Unit) {
+        val nm = chapters.map { ChapterPick.number(it.chapter_number, it.name) }
+        val info = com.manhwatracker.app.data.SourceInfo.info(genre, nm, nm.size)
+        val nameToAdd = linkTitle ?: manga.title
+        if (LibraryAdd.ensure(ctx, nameToAdd, manga.thumbnail_url, info = info)) {
+            if (info.adult) ThemeState.setAdultMark(ctx, com.manhwatracker.app.data.titleKeyOf(nameToAdd), true)
+            Toast.makeText(ctx, "Agregado a tus manhwas", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val key = src.id.toString() + "|" + manga.url + "|" + chapter.url
+    var autoAdvance by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.autoAdvance(ctx)) }
+    // Listas de páginas de capítulos que se prepararon por adelantado (url del capítulo → páginas).
+    val prefetched = remember { HashMap<String, List<Page>>() }
+
+    LaunchedEffect(index) {
+        val saved = OfflineStore.pageCount(ctx, key)
+        if (saved > 0) { pages = List(saved) { Page(it) }; return@LaunchedEffect }
+        prefetched[chapter.url]?.let { pages = it; return@LaunchedEffect }
+        try { pages = withContext(Dispatchers.IO) { src.getPageList(chapter).sortedBy { it.index } } }
+        catch (e: CancellationException) { throw e }
+        catch (e: Throwable) { failure = e.report() }
+    }
+    // Al abrir (o al cambiar de modo): vuelve a la página donde ibas; en un capítulo nuevo, al inicio.
+    LaunchedEffect(index, pages, mode) {
+        val n = pages?.size ?: return@LaunchedEffect
+        positioned = false
+        val jump = pendingJump
+        pendingJump = null
+        val saved = if (jump == null && !startUsed && index == startIndex) startPos else null
+        startUsed = true
+        val i = (jump ?: saved?.first ?: 0).coerceIn(0, n)
+        if (paged) pagerState.scrollToPage(i) else listState.scrollToItem(i, if (jump == null) saved?.second ?: 0 else 0)
+        positioned = true
+    }
+    // Guarda por dónde vas (con una pequeña espera para no escribir en cada pixel).
+    LaunchedEffect(index, pages, positioned, mode) {
+        if (pages == null || !positioned) return@LaunchedEffect
+        snapshotFlow {
+            if (paged) pagerState.currentPage to 0 else listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collectLatest { (i, o) ->
+            delay(500)
+            ExploreMemory.savePos(ctx, linkTitle ?: manga.title, chapter.url, i, o, recorded)
+        }
+    }
+
+    // Al llegar a la última página, el avance se guarda en tus manhwas (si ese manhwa está en tu lista).
+    val lastIdx = if (paged) pagerState.currentPage else (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1)
+    if (!recorded && positioned && total > 0 && lastIdx >= total - 1) {
+        recorded = true
+        scope.launch {
+            ExploreMemory.savePos(ctx, linkTitle ?: manga.title, chapter.url, curIndex(), if (paged) 0 else listState.firstVisibleItemScrollOffset, true)
+            val saved = ReaderProgress.record(ctx, linkTitle ?: manga.title, chapter.name, preferTitle = linkTitle)
+            if (saved != null) Toast.makeText(ctx, "${saved.title}: capítulo ${ReaderProgress.fmt(saved.chapter)} guardado", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Cerca del final: se prepara el siguiente capítulo (lista de páginas y las primeras imágenes) para que el cambio sea instantáneo.
+    val nearEnd = com.manhwatracker.app.data.ChapterFlow.nearEnd(lastIdx, total)
+    LaunchedEffect(index, nearEnd) {
+        if (!nearEnd || index >= chapters.lastIndex) return@LaunchedEffect
+        val next = chapters[index + 1]
+        val nkey = src.id.toString() + "|" + manga.url + "|" + next.url
+        try {
+            if (OfflineStore.pageCount(ctx, nkey) > 0) return@LaunchedEffect
+            val list = prefetched[next.url] ?: withContext(Dispatchers.IO) { src.getPageList(next).sortedBy { it.index } }.also { prefetched[next.url] = it }
+            for (p in list.take(com.manhwatracker.app.data.ChapterFlow.prefetchCount(list.size))) OnlineStore.pageFile(ctx, src, nkey, p)
+        } catch (e: CancellationException) { throw e } catch (_: Throwable) { /* es solo una ayuda: si falla, se carga al abrirlo */ }
+    }
+
+    // Una página (descarga perezosa). [fit] = paginado (la página entera en pantalla); si no, ancho completo (vertical).
+    @Composable
+    fun PageView(i: Int, list: List<Page>, fit: Boolean) {
+        val st = states[i]
+        LaunchedEffect(i, index) {
+            if (states[i] == null) {
+                states[i] = PageState.Loading
+                states[i] = try {
+                    val f = OnlineStore.pageFile(ctx, src, key, list[i])
+                    PageState.Ready(f, com.manhwatracker.app.data.ReaderSource.ratio(ctx, f) ?: 0.7f)
+                } catch (e: CancellationException) {
+                    // La página salió de pantalla antes de terminar: no es un error, se pide de nuevo al volver.
+                    states.remove(i)
+                    throw e
+                } catch (e: Throwable) { PageState.Err(e.message ?: e.javaClass.simpleName) }
+            }
+        }
+        when (st) {
+            is PageState.Ready ->
+                if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                else AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio))
+            is PageState.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("Página ${i + 1}: " + st.msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { states.remove(i) }) { Text("Reintentar") }
+            }
+            else -> Box(if (fit) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+    }
+
+    // [active] = la tarjeta de fin está realmente a la vista (no solo preparada fuera de pantalla).
+    @Composable
+    fun EndCard(active: Boolean) {
+        var stay by remember(index) { mutableStateOf(false) }
+        var progress by remember(index) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val counting = com.manhwatracker.app.data.ChapterFlow.shouldAutoAdvance(autoAdvance && !stay, active && positioned, index, chapters.lastIndex)
+        // Cuenta atrás corta; si te vas de la tarjeta o tocas "Quedarme", se cancela.
+        LaunchedEffect(counting, index) {
+            progress = 0f
+            if (!counting) return@LaunchedEffect
+            val steps = 25
+            repeat(steps) { delay(com.manhwatracker.app.data.ChapterFlow.ADVANCE_MS / steps); progress = (it + 1f) / steps }
+            index++
+        }
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Fin de ${chapter.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (index < chapters.lastIndex) {
+                Button(onClick = { index++ }) { Text("Siguiente capítulo") }
+                if (counting) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(0.6f))
+                    TextButton(onClick = { stay = true }) { Text("Quedarme aquí") }
+                }
+            } else Text("Es el último capítulo disponible", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    fun setMode(m: String) {
+        pendingJump = curIndex()
+        zoom.scale = 1f; zoom.offX = 0f
+        mode = m
+        com.manhwatracker.app.data.Prefs.setReaderMode(ctx, m)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        val list = pages
+        when {
+            failure != null -> Column(Modifier.statusBarsPadding().padding(16.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("No se pudieron cargar las páginas", fontWeight = FontWeight.SemiBold)
+                Text(failure!!.lines().first(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = { copyText(ctx, failure!!) }) { Text("Copiar diagnóstico") }
+                Button(onClick = { onElsewhere(linkTitle ?: manga.title) }) { Text("🔎 Buscar en otras fuentes") }
+            }
+            list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            list.isEmpty() -> Text("Este capítulo no tiene páginas", modifier = Modifier.statusBarsPadding().padding(16.dp).padding(top = 56.dp))
+            paged -> Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    // Pellizco con dos dedos; con la página ampliada, un dedo la mueve (y la página no se pasa).
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        do {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressed = ev.changes.count { it.pressed }
+                            if (pressed >= 2) {
+                                val z = ev.calculateZoom(); val pan = ev.calculatePan(); val c = ev.calculateCentroid(useCurrent = true)
+                                if (z != 1f || pan != Offset.Zero) {
+                                    pz = com.manhwatracker.app.data.PageZoom.pinch(pz, z, c.x, c.y, pan.x, pan.y, w, h)
+                                    ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } else if (pressed == 1 && pz.zoomed) {
+                                val d = ev.changes.first().positionChange()
+                                if (d != Offset.Zero) {
+                                    pz = com.manhwatracker.app.data.PageZoom.drag(pz, d.x, d.y, w, h)
+                                    ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            }
+                        } while (ev.changes.any { it.pressed })
+                    }
+                }.pointerInput(rtl, index) {
+                    detectTapGestures(onDoubleTap = { o ->
+                        pz = com.manhwatracker.app.data.PageZoom.doubleTap(pz, o.x, o.y, size.width.toFloat(), size.height.toFloat())
+                    }, onTap = { o ->
+                        if (pz.zoomed) { controls = !controls; return@detectTapGestures }
+                        when (com.manhwatracker.app.data.ReaderTap.zone(o.x, size.width.toFloat(), rtl)) {
+                            com.manhwatracker.app.data.ReaderTap.PREV ->
+                                if (pagerState.currentPage > 0) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                                else if (index > 0) index--
+                            com.manhwatracker.app.data.ReaderTap.NEXT ->
+                                if (pagerState.currentPage < total) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                                else if (index < chapters.lastIndex) index++
+                            else -> controls = !controls
+                        }
+                    })
+                }
+            ) {
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pagerState, reverseLayout = rtl, beyondViewportPageCount = 2, userScrollEnabled = !pz.zoomed,
+                    key = { index.toString() + "-" + it },
+                    modifier = Modifier.fillMaxSize().pageZoomLayer(pz)
+                ) { p ->
+                    if (p < total) PageView(p, list, true) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { EndCard(pagerState.currentPage == total && !pagerState.isScrollInProgress) }
+                }
+            }
+            else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().zoomable(zoom, listState) { controls = !controls }) {
+                items(list.size, key = { index.toString() + "-" + it }) { i -> PageView(i, list, false) }
+                item(key = "end") { EndCard(listState.layoutInfo.visibleItemsInfo.any { it.key == "end" }) }
+            }
+        }
+
+        if (controls) Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
+            Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver")) }
+                IconButton(onClick = onHome) { Text("⌂", fontSize = 24.sp, color = MaterialTheme.colorScheme.primary) }
+                Column(Modifier.weight(1f)) {
+                    Text(manga.title, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(chapter.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(enabled = index > 0, onClick = { index-- }) { Text("‹ Anterior") }
+                TextButton(enabled = index < chapters.lastIndex, onClick = { index++ }) { Text("Siguiente ›") }
+                var menu by remember { mutableStateOf(false) }
+                val askNotifR = rememberNotifAsk()
+                Box {
+                    IconButton(onClick = { menu = true }) { Text("⋮", fontSize = 20.sp) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        listOf(
+                            com.manhwatracker.app.data.ReaderTap.VERTICAL to "Vertical continuo (webtoon)",
+                            com.manhwatracker.app.data.ReaderTap.PAGED_LTR to "Paginado, de izquierda a derecha",
+                            com.manhwatracker.app.data.ReaderTap.PAGED_RTL to "Paginado, de derecha a izquierda (manga)"
+                        ).forEach { (m, label) ->
+                            DropdownMenuItem(text = { Text((if (mode == m) "✓ " else "") + label) }, onClick = { menu = false; if (mode != m) setMode(m) })
+                        }
+                        DropdownMenuItem(text = { Text("⌂ Ir a Fuentes") }, onClick = { menu = false; onHome() })
+                        DropdownMenuItem(
+                            text = { Text((if (autoAdvance) "✓ " else "") + "Pasar solo al siguiente capítulo") },
+                            onClick = { menu = false; autoAdvance = !autoAdvance; com.manhwatracker.app.data.Prefs.setAutoAdvance(ctx, autoAdvance) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Bajar los próximos 5 capítulos") },
+                            onClick = {
+                                menu = false
+                                scope.launch {
+                                    val have = withContext(Dispatchers.IO) {
+                                        chapters.filter { OfflineStore.pageCount(ctx, OfflineStore.key(src.id, manga.url, it.url)) > 0 }.map { it.url }.toSet()
+                                    }
+                                    val idx = OfflinePlan.pick(chapters.map { it.url }, have, index + 1, 5)
+                                    if (idx.isEmpty()) Toast.makeText(ctx, "Ya tienes los siguientes", Toast.LENGTH_SHORT).show()
+                                    else {
+                                        askNotifR()
+                                        OfflineDownloads.enqueue(ctx, src, pkg, manga, idx.map { chapters[it] })
+                                        Toast.makeText(ctx, "Bajando ${idx.size} capítulos", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Fijar como mi avance") },
+                            onClick = {
+                                menu = false
+                                scope.launch {
+                                    val r = ReaderProgress.record(ctx, linkTitle ?: manga.title, chapter.name, preferTitle = linkTitle, allowLower = true)
+                                    Toast.makeText(
+                                        ctx,
+                                        if (r != null) "Tu avance en ${r.title} ahora es el capítulo ${ReaderProgress.fmt(r.chapter)}" else "Ese ya es tu avance (o el manhwa no está en tu lista)",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- Zoom del lector en línea ----------------
+
+/** Zoom horizontal del lector: las páginas se ensanchan (se ven nítidas) y se desplazan de lado; el scroll vertical sigue siendo el de la lista. */
+class ZoomState {
+    var scale by mutableStateOf(1f)
+    var offX by mutableStateOf(0f)
+    var viewW by mutableStateOf(0f)
+
+    fun clampX(x: Float): Float = x.coerceIn(-(viewW * scale - viewW).coerceAtLeast(0f), 0f)
+
+    fun zoomAt(factor: Float, cx: Float) {
+        val old = scale
+        val ns = (old * factor).coerceIn(1f, 4f)
+        offX = clampX(cx - (cx - offX) * (ns / old))
+        scale = ns
+        if (ns == 1f) offX = 0f
+    }
+}
+
+internal fun Modifier.pageZoomLayer(t: com.manhwatracker.app.data.PageZoom.T): Modifier =
+    this.graphicsLayer { scaleX = t.s; scaleY = t.s; translationX = t.tx; translationY = t.ty }
+
+internal fun Modifier.zoomable(z: ZoomState, list: LazyListState, onTap: () -> Unit = {}): Modifier = this
+    .clipToBounds()
+    .onSizeChanged { z.viewW = it.width.toFloat() }
+    .pointerInput(Unit) {
+        detectTapGestures(onTap = { onTap() }, onDoubleTap = { p -> if (z.scale > 1.01f) z.zoomAt(1f / z.scale, p.x) else z.zoomAt(2.5f, p.x) })
+    }
+    .pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            do {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val pressed = ev.changes.count { it.pressed }
+                if (pressed >= 2) {
+                    val zoom = ev.calculateZoom()
+                    val pan = ev.calculatePan()
+                    val c = ev.calculateCentroid(useCurrent = true)
+                    if (zoom != 1f || pan != Offset.Zero) {
+                        val before = z.scale
+                        z.zoomAt(zoom, c.x)
+                        z.offX = z.clampX(z.offX + pan.x)
+                        list.dispatchRawDelta(-pan.y + (z.scale / before - 1f) * c.y)
+                        ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                    }
+                } else if (pressed == 1 && z.scale > 1f) {
+                    // Con una página ampliada, arrastrar de lado la mueve; el vertical lo sigue manejando la lista.
+                    z.offX = z.clampX(z.offX + ev.changes.first().positionChange().x)
+                }
+            } while (ev.changes.any { it.pressed })
+        }
+    }
+    .layout { measurable, constraints ->
+        val w = (constraints.maxWidth * z.scale).toInt().coerceAtLeast(constraints.maxWidth)
+        val p = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+        layout(constraints.maxWidth, p.height) { p.place(z.offX.toInt(), 0) }
+    }
