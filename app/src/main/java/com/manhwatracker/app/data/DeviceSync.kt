@@ -11,11 +11,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * Sincroniza esta app con tus otros dispositivos a través de una carpeta compartida (Google Drive, Dropbox, OneDrive…).
- * Cada dispositivo escribe su propio archivo `lectoon-sync-<id>.json` y mezcla los de los demás (sin borrar nada).
- * Usa la misma carpeta que la copia automática. Lo que se borra en un dispositivo no se borra en los otros.
+ * Cada dispositivo escribe su propio archivo `lectoon-sync-<id>.json` y mezcla los de los demás.
+ * Usa la misma carpeta que la copia automática. Los borrados también se sincronizan (ver Tombstones): antes de aplicarlos
+ * se guarda una copia (SyncSafety) y lo que se volvió a editar después de borrarlo se conserva.
  */
 object DeviceSync {
-    class Result(val imported: Int, val wrote: Boolean, val others: Int)
+    class Result(val imported: Int, val wrote: Boolean, val others: Int, val deleted: Int = 0)
 
     private val mutex = Mutex()
 
@@ -33,12 +34,14 @@ object DeviceSync {
             val files = AutoSync.list(context, tree)
             val seen = Prefs.syncSeen(context).toMutableSet()
             var imported = 0
+            var deleted = 0
             var problem: String? = null
 
             for (info in SyncLogic.toImport(files.map { it.info }, own, seen)) {
                 val entry = files.firstOrNull { it.info == info } ?: continue
                 try {
-                    OwnBackup.restore(context, entry.uri, sync = true)
+                    val r = OwnBackup.restore(context, entry.uri, sync = true)
+                    deleted += r.manhwasDeleted + r.wordsDeleted
                     imported++
                     seen += SyncLogic.fingerprint(info)
                 } catch (e: BackupFormatException) {
@@ -68,7 +71,7 @@ object DeviceSync {
             Prefs.setSyncSeen(context, seen.filter { it in present }.toSet())
             val others = SyncLogic.otherDevices(files.map { it.info }, own)
             Prefs.setSyncResult(context, System.currentTimeMillis(), others, problem)
-            Result(imported, wrote, others)
+            Result(imported, wrote, others, deleted)
         }
     }
 

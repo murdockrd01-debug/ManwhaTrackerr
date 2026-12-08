@@ -16,14 +16,18 @@ class RestoreResult(
     val manhwasAdded: Int,
     val manhwasUpdated: Int,
     val wordsAdded: Int,
-    val wordsUpdated: Int
+    val wordsUpdated: Int,
+    /** Borrados que llegaron de otro dispositivo y se aplicaron aquí (solo al sincronizar). */
+    val manhwasDeleted: Int = 0,
+    val wordsDeleted: Int = 0
 )
 
 /**
  * Copia de seguridad propia en JSON (manhwas + vocabulario).
  * Es independiente del backup de Komikku: sirve para cambiar de teléfono sin perder nada.
  *
- * Al restaurar se MEZCLA con lo que ya hay: nunca se borra nada.
+ * Al restaurar a mano se MEZCLA con lo que ya hay: nunca se borra nada.
+ * Solo al sincronizar entre dispositivos se aplican los borrados hechos en el otro (ver Tombstones), y siempre tras guardar una copia.
  */
 object OwnBackup {
 
@@ -48,6 +52,10 @@ object OwnBackup {
             .put("manhwas", JSONArray().also { arr -> manhwas.forEach { arr.put(manhwaToJson(it)) } })
             .put("words", JSONArray().also { arr -> words.forEach { arr.put(wordToJson(it)) } })
             .put("activity", JSONArray().also { arr -> activity.forEach { arr.put(activityToJson(it)) } })
+            .also { r ->
+                val (dm, dw) = Tombstones.toJson(Tombstones.load(context))
+                r.put("deletedManhwas", dm).put("deletedWords", dw)
+            }
             .put("lists", JSONArray().also { arr ->
                 lists.forEach { l ->
                     arr.put(
@@ -133,6 +141,24 @@ object OwnBackup {
     /** Los datos de esta app como bytes (para mandarlos a otro dispositivo). */
     suspend fun toBytes(context: Context): ByteArray = build(context).toString().toByteArray(Charsets.UTF_8)
 
+    /**
+     * Recupera lo que la sincronización borró aquí: vuelve a poner lo que estaba en la copia y falta, y lo marca como
+     * tocado AHORA para que el borrado que viene del otro dispositivo ya no lo vuelva a quitar.
+     */
+    suspend fun recover(context: Context, bytes: ByteArray): RestoreResult {
+        val db = AppDatabase.get(context)
+        val root = runCatching { JSONObject(bytes.toString(Charsets.UTF_8)) }.getOrNull()
+        val missingM = root?.optJSONArray("manhwas").objects().mapNotNull { parseManhwa(it)?.titleKey }
+            .filter { db.dao().findByKey(it) == null }
+        val missingW = root?.optJSONArray("words").objects().mapNotNull { parseWord(it)?.text }
+            .filter { db.words().findByText(it) == null }
+        val r = restoreBytes(context, bytes, sync = false)
+        val now = System.currentTimeMillis()
+        for (k in missingM) db.dao().findByKey(k)?.let { db.dao().update(it.copy(updatedAt = now)) }
+        for (t in missingW) db.words().findByText(t)?.let { db.words().update(it.copy(createdAt = now)) }
+        return r
+    }
+
     /** Mezcla una copia ya leída en memoria con lo que hay (misma lógica que restaurar un archivo). */
     suspend fun restoreBytes(context: Context, bytes: ByteArray, sync: Boolean = false): RestoreResult {
         val root = try {
@@ -154,16 +180,33 @@ object OwnBackup {
         val lists = root.optJSONArray("lists").objects()
 
         val db = AppDatabase.get(context)
-        return db.withTransaction {
+
+        // Borrados hechos en el otro dispositivo: solo se tienen en cuenta al sincronizar.
+        val remote = if (sync) Tombstones.fromJson(root.optJSONArray("deletedManhwas"), root.optJSONArray("deletedWords")) else Tombstones.Deleted()
+        val local = Tombstones.load(context)
+        // Si algo se va a borrar aquí, antes se guarda una copia por si hay que recuperarlo.
+        if (!remote.isEmpty()) {
+            val willDelete = remote.manhwas.any { (k, at) -> db.dao().findByKey(k)?.let { Tombstones.appliesTo(at, it.updatedAt) } == true } ||
+                remote.words.any { (k, at) -> db.words().findByText(k)?.let { Tombstones.appliesTo(at, maxOf(it.createdAt, it.learnedAt)) } == true }
+            if (willDelete) SyncSafety.save(context, toBytes(context))
+        }
+        var localManhwas = local.manhwas
+        var localWords = local.words
+        val result = db.withTransaction {
             var mAdded = 0
             var mUpdated = 0
             var wAdded = 0
             var wUpdated = 0
+            var mDeleted = 0
+            var wDeleted = 0
 
             for (b in manhwas) {
                 val existing = db.dao().findByKey(b.titleKey)
                 if (existing == null) {
+                    // Si aquí se borró después de la última vez que se tocó, al sincronizar se queda borrado.
+                    if (sync && Tombstones.blocksIncoming(localManhwas[b.titleKey], b.updatedAt)) continue
                     db.dao().insert(b)
+                    localManhwas = localManhwas - b.titleKey
                     mAdded++
                 } else if (b.updatedAt > existing.updatedAt) {
                     // Gana la copia más reciente de cada manhwa.
@@ -201,7 +244,9 @@ object OwnBackup {
             for (b in words) {
                 val existing = db.words().findByText(b.text)
                 if (existing == null) {
+                    if (sync && Tombstones.blocksIncoming(localWords[Tombstones.wordKey(b.text)], maxOf(b.createdAt, b.learnedAt))) continue
                     db.words().insert(b)
+                    localWords = localWords - Tombstones.wordKey(b.text)
                     wAdded++
                 } else {
                     val merged = existing.copy(
@@ -228,6 +273,24 @@ object OwnBackup {
                 }
             }
 
+            // Borrados del otro dispositivo: solo alcanzan lo que no se tocó después de borrarlo.
+            for ((k, at) in remote.manhwas) {
+                val m = db.dao().findByKey(k)
+                if (m == null) localManhwas = Tombstones.merge(localManhwas, mapOf(k to at))
+                else if (Tombstones.appliesTo(at, m.updatedAt)) {
+                    db.dao().delete(m); mDeleted++
+                    localManhwas = Tombstones.merge(localManhwas, mapOf(k to at))
+                }
+            }
+            for ((k, at) in remote.words) {
+                val w = db.words().findByText(k)
+                if (w == null) localWords = Tombstones.merge(localWords, mapOf(k to at))
+                else if (Tombstones.appliesTo(at, maxOf(w.createdAt, w.learnedAt))) {
+                    db.words().delete(w); wDeleted++
+                    localWords = Tombstones.merge(localWords, mapOf(k to at))
+                }
+            }
+
             // Actividad (rachas y gráficas): por cada día y tipo gana el número más alto, nunca se resta.
             val known = db.activity().all().associateBy { it.day to it.kind }
             for (a in activity) {
@@ -248,8 +311,10 @@ object OwnBackup {
                 }
             }
 
-            RestoreResult(mAdded, mUpdated, wAdded, wUpdated)
+            RestoreResult(mAdded, mUpdated, wAdded, wUpdated, mDeleted, wDeleted)
         }
+        Tombstones.save(context, Tombstones.Deleted(localManhwas, localWords))
+        return result
     }
 
     // ---------------------------------------------------------------- Lectura segura

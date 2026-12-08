@@ -63,7 +63,8 @@ fun SyncScreen(vm: MainViewModel) {
                         "(Google Drive, Dropbox, OneDrive…; la app de esa nube debe estar instalada) y activa esto. " +
                         "Cada dispositivo guarda su archivo y mezcla los de los otros al abrir y al salir de la app. " +
                         "Se unen biblioteca, capítulos (gana el más avanzado), palabras y estadísticas. " +
-                        "Lo que borres en un dispositivo puede volver desde el otro.",
+                        "Lo que borres en un dispositivo también se borra en los otros (salvo lo que hayas vuelto a editar allá). " +
+                        "Antes de borrar algo que viene de otro dispositivo, la app guarda una copia y puedes recuperarlo con el botón de abajo.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (info.backupFolder == null) {
@@ -84,6 +85,11 @@ fun SyncScreen(vm: MainViewModel) {
                         Button(onClick = { vm.syncNow() }, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar ahora") }
                     }
                     Text("Identificador de este dispositivo: ${info.deviceId}", style = MaterialTheme.typography.bodySmall)
+                    if (com.manhwatracker.app.data.SyncSafety.latest(ctx) != null) {
+                        androidx.compose.material3.OutlinedButton(onClick = { vm.undoSyncDeletes() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Recuperar lo que borró la sincronización")
+                        }
+                    }
                 }
             }
         }

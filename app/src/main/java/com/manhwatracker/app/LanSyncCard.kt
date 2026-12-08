@@ -52,8 +52,10 @@ internal fun lanOutcomeText(o: LanSync.Outcome): String = when (o) {
     is LanSync.Outcome.Ok -> {
         val r = o.result
         val changes = r.manhwasAdded + r.manhwasUpdated + r.wordsAdded + r.wordsUpdated
-        if (changes == 0) "✓ Listo: los dos dispositivos ya estaban iguales."
-        else "✓ Sincronizado: ${r.manhwasAdded + r.manhwasUpdated} manhwas y ${r.wordsAdded + r.wordsUpdated} palabras nuevas o actualizadas aquí."
+        val removed = r.manhwasDeleted + r.wordsDeleted
+        if (changes == 0 && removed == 0) "✓ Listo: los dos dispositivos ya estaban iguales."
+        else "✓ Sincronizado: ${r.manhwasAdded + r.manhwasUpdated} manhwas y ${r.wordsAdded + r.wordsUpdated} palabras nuevas o actualizadas aquí." +
+            (if (removed > 0) " Se quitaron $removed elementos que borraste en el otro dispositivo (puedes recuperarlos en la tarjeta de sincronización de nube)." else "")
     }
     LanSync.Outcome.WrongCode -> "El código no coincide. Revisa los 6 números en el otro dispositivo."
     LanSync.Outcome.TooManyTries -> "Demasiados intentos con un código equivocado. Empieza de nuevo."

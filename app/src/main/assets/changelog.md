@@ -1,3 +1,8 @@
+## 5.46.0
+- **Los borrados también se sincronizan**: si borras un manhwa o una palabra en un dispositivo, al sincronizar (por nube o por wifi) también se borra en los otros. Si en el otro dispositivo lo volviste a editar o agregar después, se conserva (gana lo más reciente).
+- **Con red de seguridad**: antes de borrar algo que viene de otro dispositivo, la app guarda una copia. En Más → Sincronización aparece el botón "Recuperar lo que borró la sincronización" para volver a ponerlo.
+- Restaurar una copia a mano sigue sin borrar nada. Los registros de borrado se olvidan a los 180 días. Para que funcione bien, instala esta versión en todos tus dispositivos.
+
 ## 5.45.1
 - Orden interno: el código de Explorar (inicio, fuente, ficha, lector) se separó en archivos más pequeños para que sea más seguro de mantener. No cambia nada de lo que ves ni de cómo funciona.
 

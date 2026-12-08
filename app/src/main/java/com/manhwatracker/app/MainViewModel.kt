@@ -19,6 +19,8 @@ import com.manhwatracker.app.data.Genres
 import com.manhwatracker.app.data.Manhwa
 import com.manhwatracker.app.data.ManhwaList
 import com.manhwatracker.app.data.OwnBackup
+import com.manhwatracker.app.data.SyncSafety
+import com.manhwatracker.app.data.Tombstones
 import com.manhwatracker.app.data.Prefs
 import com.manhwatracker.app.data.Srs
 import com.manhwatracker.app.data.Stats
@@ -135,7 +137,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteWord(w: Word) {
-        viewModelScope.launch { wordDao.delete(w) }
+        viewModelScope.launch {
+            wordDao.delete(w)
+            withContext(Dispatchers.IO) { Tombstones.recordWord(getApplication<Application>(), w.text) }
+        }
     }
 
     fun relookup(w: Word) {
@@ -333,7 +338,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val r = DeviceSync.syncNow(c, force = true)
                 _message.value = when {
                     r == null -> "Primero elige una carpeta"
-                    r.imported > 0 -> "Sincronizado: se mezclaron datos de ${r.imported} " + (if (r.imported == 1) "archivo" else "archivos")
+                    r.imported > 0 -> "Sincronizado: se mezclaron datos de ${r.imported} " + (if (r.imported == 1) "archivo" else "archivos") +
+                        (if (r.deleted > 0) ". Se quitaron ${r.deleted} elementos que borraste en otro dispositivo (puedes recuperarlos en Sincronización)." else "")
                     r.others == 0 -> "Datos guardados. Aún no hay otros dispositivos en esa carpeta"
                     else -> "Todo al día con tus otros dispositivos"
                 }
@@ -408,7 +414,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(m: Manhwa) {
-        viewModelScope.launch { dao.delete(m) }
+        viewModelScope.launch {
+            dao.delete(m)
+            // Se anota el borrado para que la sincronización también lo quite en tus otros dispositivos.
+            withContext(Dispatchers.IO) { Tombstones.recordManhwa(getApplication<Application>(), m.titleKey) }
+        }
+    }
+
+    /** Vuelve a poner lo que la sincronización borró aquí por un borrado hecho en otro dispositivo (usa la copia guardada antes de borrar). */
+    fun undoSyncDeletes() {
+        val c = getApplication<Application>()
+        viewModelScope.launch {
+            val f = SyncSafety.latest(c)
+            if (f == null) { _message.value = "No hay nada que recuperar"; return@launch }
+            try {
+                val r = withContext(Dispatchers.IO) { OwnBackup.recover(c, f.readBytes()) }
+                _message.value = "Recuperado: ${r.manhwasAdded} manhwas y ${r.wordsAdded} palabras"
+            } catch (e: Exception) {
+                _message.value = "No pude recuperar los datos"
+            }
+        }
     }
 
     // ---------- Listas personalizadas ----------
