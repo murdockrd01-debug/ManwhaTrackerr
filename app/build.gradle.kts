@@ -14,8 +14,8 @@ android {
         applicationId = "com.manhwatracker.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 118
-        versionName = "5.47.0"
+        versionCode = 119
+        versionName = "5.48.0"
     }
 
     // Clave fija: así cada APK nuevo se instala encima del anterior sin desinstalar.

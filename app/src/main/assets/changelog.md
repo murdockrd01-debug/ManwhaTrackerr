@@ -1,3 +1,6 @@
+## 5.48.0
+- **Deshacer al eliminar un manhwa**: después de eliminar uno aparece un aviso abajo con el botón "Deshacer". Si te equivocas, lo recuperas al instante (y la sincronización no lo vuelve a quitar). El mensaje de confirmación ahora también avisa de que, al sincronizar, se quita de tus otros dispositivos.
+
 ## 5.47.0
 - **Mensaje claro sin internet en el lector**: si abres un capítulo que no está descargado y no hay conexión, ahora dice "Sin internet" con una explicación, te muestra qué capítulos de ese manhwa sí tienes descargados y tiene un botón "Reintentar". Antes salía un error técnico. El botón "Copiar diagnóstico" sigue disponible para los otros errores.
 - **Descargados, más claro**: en Leer → Descargados, cada manhwa ahora muestra qué capítulos tienes (por ejemplo "Caps. 1–12, 15").

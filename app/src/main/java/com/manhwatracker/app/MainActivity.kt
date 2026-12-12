@@ -1145,7 +1145,7 @@ fun DetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("¿Eliminar?") },
-            text = { Text("Se quitará “${item.title}” de tu lista. Si vuelves a importar el backup, regresará.") },
+            text = { Text("Se quitará “${item.title}” de tu lista y, al sincronizar, también de tus otros dispositivos. Justo después podrás deshacerlo.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

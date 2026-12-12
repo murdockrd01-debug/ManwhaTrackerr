@@ -135,9 +135,9 @@ fun App(vm: MainViewModel = viewModel()) {
         val result = snackbar.showSnackbar(
             message = tr(info.text),
             actionLabel = tr("Deshacer"),
-            duration = SnackbarDuration.Short
+            duration = if (info.deleted) SnackbarDuration.Long else SnackbarDuration.Short
         )
-        if (result == SnackbarResult.ActionPerformed) vm.undoIncrement(info.previous)
+        if (result == SnackbarResult.ActionPerformed) { if (info.deleted) vm.undoDelete(info.previous) else vm.undoIncrement(info.previous) }
         vm.clearUndo(info)
     }
 

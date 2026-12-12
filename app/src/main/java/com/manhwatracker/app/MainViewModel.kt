@@ -56,7 +56,7 @@ data class SyncInfo(
 )
 
 /** Aviso con botón "Deshacer" tras sumar un capítulo. [previous] es el manhwa tal como estaba antes. */
-data class UndoInfo(val text: String, val previous: Manhwa)
+data class UndoInfo(val text: String, val previous: Manhwa, val deleted: Boolean = false)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -418,7 +418,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dao.delete(m)
             // Se anota el borrado para que la sincronización también lo quite en tus otros dispositivos.
             withContext(Dispatchers.IO) { Tombstones.recordManhwa(getApplication<Application>(), m.titleKey) }
+            _undo.value = UndoInfo("Se eliminó " + m.title, m, deleted = true)
         }
+    }
+
+    /** Vuelve a poner un manhwa recién eliminado. Se marca como tocado ahora para que la sincronización no lo vuelva a quitar. */
+    fun undoDelete(previous: Manhwa) {
+        viewModelScope.launch { dao.insert(previous.copy(updatedAt = System.currentTimeMillis())) }
     }
 
     /** Vuelve a poner lo que la sincronización borró aquí por un borrado hecho en otro dispositivo (usa la copia guardada antes de borrar). */
