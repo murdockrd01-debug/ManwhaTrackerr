@@ -143,6 +143,9 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     val chapter = chapters[index]
     var pages by remember(index) { mutableStateOf<List<Page>?>(null) }
     var failure by remember(index) { mutableStateOf<String?>(null) }
+    var noInternet by remember(index) { mutableStateOf(false) }
+    var attempt by remember(index) { mutableStateOf(0) }
+    var haveLabel by remember(index) { mutableStateOf<String?>(null) }
     val states = remember(index) { mutableStateMapOf<Int, PageState>() }
     // Una lista nueva por capítulo: si no, el capítulo siguiente heredaba la posición (al final) del anterior.
     val listState = remember(index) { LazyListState() }
@@ -203,13 +206,25 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     // Listas de páginas de capítulos que se prepararon por adelantado (url del capítulo → páginas).
     val prefetched = remember { HashMap<String, List<Page>>() }
 
-    LaunchedEffect(index) {
+    LaunchedEffect(index, attempt) {
         val saved = OfflineStore.pageCount(ctx, key)
         if (saved > 0) { pages = List(saved) { Page(it) }; return@LaunchedEffect }
         prefetched[chapter.url]?.let { pages = it; return@LaunchedEffect }
         try { pages = withContext(Dispatchers.IO) { src.getPageList(chapter).sortedBy { it.index } } }
         catch (e: CancellationException) { throw e }
-        catch (e: Throwable) { failure = e.report() }
+        catch (e: Throwable) {
+            noInternet = com.manhwatracker.app.data.ReaderFailure.offline(e)
+            failure = e.report()
+        }
+    }
+    // Sin internet: se calcula qué capítulos de este manhwa sí están descargados, para decírtelo.
+    LaunchedEffect(failure, noInternet) {
+        if (failure == null || !noInternet) return@LaunchedEffect
+        val nums = withContext(Dispatchers.IO) {
+            chapters.filter { OfflineStore.pageCount(ctx, OfflineStore.key(src.id, manga.url, it.url)) > 0 }
+                .mapNotNull { ChapterPick.number(it.chapter_number, it.name) }
+        }
+        haveLabel = com.manhwatracker.app.data.ChapterRanges.label(nums).ifBlank { null }
     }
     // Al abrir (o al cambiar de modo): vuelve a la página donde ibas; en un capítulo nuevo, al inicio.
     LaunchedEffect(index, pages, mode) {
@@ -324,8 +339,15 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         val list = pages
         when {
             failure != null -> Column(Modifier.statusBarsPadding().padding(16.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("No se pudieron cargar las páginas", fontWeight = FontWeight.SemiBold)
-                Text(failure!!.lines().first(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (noInternet) {
+                    Text("Sin internet", fontWeight = FontWeight.SemiBold)
+                    Text("Este capítulo no está descargado, así que no se puede abrir sin conexión. Conéctate y reintenta, o lee uno de los capítulos que ya tienes descargados.")
+                    haveLabel?.let { Text("Descargados de este manhwa: caps. $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Button(onClick = { failure = null; noInternet = false; haveLabel = null; attempt++ }) { Text("Reintentar") }
+                } else {
+                    Text("No se pudieron cargar las páginas", fontWeight = FontWeight.SemiBold)
+                    Text(failure!!.lines().first(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 OutlinedButton(onClick = { copyText(ctx, failure!!) }) { Text("Copiar diagnóstico") }
                 Button(onClick = { onElsewhere(linkTitle ?: manga.title) }) { Text("🔎 Buscar en otras fuentes") }
             }

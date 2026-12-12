@@ -266,6 +266,7 @@ internal fun HomeScreen(onSearch: (String) -> Unit, onExit: () -> Unit, onOpen: 
                     Column(Modifier.weight(1f)) {
                         Text(sv.manga.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${ent.chapters} capítulos · " + com.manhwatracker.app.data.OfflinePlan.size(ent.bytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (ent.numbers.isNotEmpty()) Text("Caps. " + com.manhwatracker.app.data.ChapterRanges.label(ent.numbers), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton(onClick = { confirmDelete = ent }) { Text("🗑") }
                 }

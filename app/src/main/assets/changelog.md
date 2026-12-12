@@ -1,3 +1,7 @@
+## 5.47.0
+- **Mensaje claro sin internet en el lector**: si abres un capítulo que no está descargado y no hay conexión, ahora dice "Sin internet" con una explicación, te muestra qué capítulos de ese manhwa sí tienes descargados y tiene un botón "Reintentar". Antes salía un error técnico. El botón "Copiar diagnóstico" sigue disponible para los otros errores.
+- **Descargados, más claro**: en Leer → Descargados, cada manhwa ahora muestra qué capítulos tienes (por ejemplo "Caps. 1–12, 15").
+
 ## 5.46.0
 - **Los borrados también se sincronizan**: si borras un manhwa o una palabra en un dispositivo, al sincronizar (por nube o por wifi) también se borra en los otros. Si en el otro dispositivo lo volviste a editar o agregar después, se conserva (gana lo más reciente).
 - **Con red de seguridad**: antes de borrar algo que viene de otro dispositivo, la app guarda una copia. En Más → Sincronización aparece el botón "Recuperar lo que borró la sincronización" para volver a ponerlo.

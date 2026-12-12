@@ -104,7 +104,7 @@ object OfflineStore {
         return map[com.manhwatracker.app.data.titleKeyOf(title)]
     }
 
-    class Entry(val saved: Saved, val chapters: Int, val bytes: Long)
+    class Entry(val saved: Saved, val chapters: Int, val bytes: Long, val numbers: List<Double> = emptyList())
 
     private fun dirSize(d: File): Long = d.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
@@ -115,7 +115,10 @@ object OfflineStore {
             val s = runCatching { parse(f) }.getOrNull() ?: return@mapNotNull null
             val have = s.chapters.filter { pageCount(ctx, key(s.srcId, s.manga.url, it.url)) > 0 }
             if (have.isEmpty()) null
-            else Entry(s, have.size, have.sumOf { dirSize(chapterDir(ctx, key(s.srcId, s.manga.url, it.url))) })
+            else Entry(
+                s, have.size, have.sumOf { dirSize(chapterDir(ctx, key(s.srcId, s.manga.url, it.url))) },
+                have.mapNotNull { com.manhwatracker.app.data.ChapterPick.number(it.chapter_number, it.name) }
+            )
         }.sortedBy { it.saved.manga.title.lowercase() }
     }
 
