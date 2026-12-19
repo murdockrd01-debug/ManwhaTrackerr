@@ -177,7 +177,16 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     var fitMode by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerFit(ctx)) }
     var side by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerSide(ctx)) }
     var volumeKeys by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerVolume(ctx)) }
+    var orient by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerOrient(ctx)) }
+    var invertTap by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerInvertTap(ctx)) }
+    var pageNum by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerPageNum(ctx)) }
     var showLook by remember { mutableStateOf(false) }
+    // Orientación bloqueada solo mientras lees; al salir del lector vuelve a automática.
+    DisposableEffect(orient) {
+        val a = ctx.findActivity()
+        a?.requestedOrientation = look.requestedOrientation(orient)
+        onDispose { a?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
     val colorFilter = remember(filter) {
         look.matrix(filter)?.let { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(it)) }
     }
@@ -418,12 +427,12 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
                             }
                         } while (ev.changes.any { it.pressed })
                     }
-                }.pointerInput(rtl, index) {
+                }.pointerInput(rtl, invertTap, index) {
                     detectTapGestures(onDoubleTap = { o ->
                         pz = com.manhwatracker.app.data.PageZoom.doubleTap(pz, o.x, o.y, size.width.toFloat(), size.height.toFloat())
                     }, onTap = { o ->
                         if (pz.zoomed) { controls = !controls; return@detectTapGestures }
-                        when (com.manhwatracker.app.data.ReaderTap.zone(o.x, size.width.toFloat(), rtl)) {
+                        when (com.manhwatracker.app.data.ReaderTap.zone(o.x, size.width.toFloat(), rtl != invertTap)) {
                             com.manhwatracker.app.data.ReaderTap.PREV ->
                                 if (pagerState.currentPage > 0) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
                                 else if (index > 0) index--
@@ -460,8 +469,21 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
             fit = fitMode, onFit = { fitMode = it; com.manhwatracker.app.data.Prefs.setReaderFit(ctx, it) },
             side = side, onSide = { side = it; com.manhwatracker.app.data.Prefs.setReaderSide(ctx, it) },
             volume = volumeKeys, onVolume = { volumeKeys = it; com.manhwatracker.app.data.Prefs.setReaderVolume(ctx, it) },
+            orient = orient, onOrient = { orient = it; com.manhwatracker.app.data.Prefs.setReaderOrient(ctx, it) },
+            invertTap = invertTap, onInvertTap = { invertTap = it; com.manhwatracker.app.data.Prefs.setReaderInvertTap(ctx, it) },
+            pageNum = pageNum, onPageNum = { pageNum = it; com.manhwatracker.app.data.Prefs.setReaderPageNum(ctx, it) },
             paged = paged, onClose = { showLook = false }
         )
+        // Número de página ("3/24"), pequeño y abajo; no captura toques.
+        if (pageNum && failure == null && total > 0) {
+            val cur = (if (paged) pagerState.currentPage else listState.firstVisibleItemIndex) + 1
+            val label = look.pageLabel(cur, total)
+            if (label.isNotEmpty()) Surface(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)
+            ) { Text(label, color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)) }
+        }
 
         if (controls) Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
             Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -597,6 +619,9 @@ private fun ReaderLookDialog(
     fit: String, onFit: (String) -> Unit,
     side: Int, onSide: (Int) -> Unit,
     volume: Boolean, onVolume: (Boolean) -> Unit,
+    orient: String, onOrient: (String) -> Unit,
+    invertTap: Boolean, onInvertTap: (Boolean) -> Unit,
+    pageNum: Boolean, onPageNum: (Boolean) -> Unit,
     paged: Boolean, onClose: () -> Unit
 ) {
     val look = com.manhwatracker.app.data.ReaderLook
@@ -634,9 +659,23 @@ private fun ReaderLookDialog(
                         }
                     }
                 }
+                Text("Orientación", fontWeight = FontWeight.SemiBold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(look.ORIENT_AUTO to "Automática", look.ORIENT_PORTRAIT to "Vertical", look.ORIENT_LANDSCAPE to "Horizontal").forEach { (k, label) ->
+                        FilterChip(selected = orient == k, onClick = { onOrient(k) }, label = { Text(label) })
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Botones de volumen para pasar de página", modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = volume, onCheckedChange = onVolume)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Invertir las zonas de toque (izquierda y derecha)", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = invertTap, onCheckedChange = onInvertTap)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Mostrar el número de página", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = pageNum, onCheckedChange = onPageNum)
                 }
             }
         },

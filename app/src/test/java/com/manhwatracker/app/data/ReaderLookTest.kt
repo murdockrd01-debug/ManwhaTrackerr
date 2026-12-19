@@ -60,4 +60,19 @@ class ReaderLookTest {
         assertEquals(false, ReaderKeys.direction(24))  // volumen arriba = anterior
         assertNull(ReaderKeys.direction(66))
     }
+
+    @Test fun orientationMapping() {
+        assertEquals(-1, ReaderLook.requestedOrientation(ReaderLook.ORIENT_AUTO))
+        assertEquals(1, ReaderLook.requestedOrientation(ReaderLook.ORIENT_PORTRAIT))
+        assertEquals(0, ReaderLook.requestedOrientation(ReaderLook.ORIENT_LANDSCAPE))
+        assertEquals(-1, ReaderLook.requestedOrientation("raro"))
+        assertEquals(ReaderLook.ORIENT_AUTO, ReaderLook.normalizeOrientation(null))
+    }
+
+    @Test fun pageLabel() {
+        assertEquals("3/24", ReaderLook.pageLabel(3, 24))
+        assertEquals("24/24", ReaderLook.pageLabel(30, 24))
+        assertEquals("1/24", ReaderLook.pageLabel(0, 24))
+        assertEquals("", ReaderLook.pageLabel(1, 0))
+    }
 }

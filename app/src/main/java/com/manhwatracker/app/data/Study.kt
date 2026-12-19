@@ -69,6 +69,13 @@ object Prefs {
     fun readerVolume(c: Context): Boolean = p(c).getBoolean("reader_volume", false)
     fun setReaderVolume(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_volume", on).apply() }
 
+    fun readerOrient(c: Context): String = ReaderLook.normalizeOrientation(p(c).getString("reader_orient", null))
+    fun setReaderOrient(c: Context, v: String) { p(c).edit().putString("reader_orient", v).apply() }
+    fun readerInvertTap(c: Context): Boolean = p(c).getBoolean("reader_invert_tap", false)
+    fun setReaderInvertTap(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_invert_tap", on).apply() }
+    fun readerPageNum(c: Context): Boolean = p(c).getBoolean("reader_page_num", false)
+    fun setReaderPageNum(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_page_num", on).apply() }
+
     // ---- Descargas
     fun wifiOnly(c: Context): Boolean = p(c).getBoolean("dl_wifi_only", false)
     fun setWifiOnly(c: Context, on: Boolean) { p(c).edit().putBoolean("dl_wifi_only", on).apply() }

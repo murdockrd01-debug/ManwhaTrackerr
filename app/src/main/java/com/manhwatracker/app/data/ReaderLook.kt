@@ -21,12 +21,28 @@ object ReaderLook {
     const val FIT_WIDTH = "width"
     val fits = listOf(FIT_SCREEN, FIT_WIDTH)
 
+    const val ORIENT_AUTO = "auto"
+    const val ORIENT_PORTRAIT = "portrait"
+    const val ORIENT_LANDSCAPE = "landscape"
+    val orientations = listOf(ORIENT_AUTO, ORIENT_PORTRAIT, ORIENT_LANDSCAPE)
+
     const val MAX_DIM = 0.7f
     val sidePaddings = listOf(0, 5, 10, 15)
 
     fun normalizeBg(s: String?) = if (s in backgrounds) s!! else BG_THEME
     fun normalizeFilter(s: String?) = if (s in filters) s!! else FILTER_NONE
     fun normalizeFit(s: String?) = if (s in fits) s!! else FIT_SCREEN
+    fun normalizeOrientation(s: String?) = if (s in orientations) s!! else ORIENT_AUTO
+
+    /** Valor para `requestedOrientation` de Android: -1 = automático, 1 = vertical, 0 = horizontal. */
+    fun requestedOrientation(o: String): Int = when (normalizeOrientation(o)) {
+        ORIENT_PORTRAIT -> 1
+        ORIENT_LANDSCAPE -> 0
+        else -> -1
+    }
+
+    /** "3/24"; vacío si el capítulo aún no tiene páginas. La página se mantiene entre 1 y el total. */
+    fun pageLabel(current: Int, total: Int): String = if (total <= 0) "" else "${current.coerceIn(1, total)}/$total"
 
     /** Cuánto se oscurece la pantalla (0 a 0,7). Un valor raro (negativo, NaN) vuelve a 0. */
     fun dim(v: Float): Float = if (v.isNaN()) 0f else v.coerceIn(0f, MAX_DIM)

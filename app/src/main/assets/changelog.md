@@ -1,3 +1,6 @@
+## 5.50.0
+- **Más ajustes de lectura** (⋮ → "Ajustes de lectura…"): **orientación** bloqueada (automática, vertical u horizontal) solo mientras lees, **invertir las zonas de toque** (izquierda y derecha) y **mostrar el número de página** ("3/24") abajo.
+
 ## 5.49.0
 - **Ajustes de lectura** (en el lector: ⋮ → "Ajustes de lectura…"): color de **fondo** (tema, negro, gris o blanco), **filtro de color** (sepia, grises o modo noche con velo cálido), **oscurecer** la pantalla más allá del brillo del teléfono, **ajuste de la página** en modo paginado (pantalla entera o al ancho), **márgenes laterales** en modo vertical, y **botones de volumen** para pasar de página (volumen abajo = siguiente, arriba = anterior). Todo se guarda y se aplica al momento. Con los botones de volumen desactivados, el volumen funciona normal.
 
