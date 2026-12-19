@@ -130,6 +130,22 @@ class ExploreActivity : ComponentActivity() {
         setContent { ManhwaTheme { Surface(Modifier.fillMaxSize()) { ExploreRoot(title, chapter) { finish() } } } }
     }
 
+    // Botones de volumen para pasar de página (solo si el lector los tiene activados; si no, el volumen funciona normal).
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val next = com.manhwatracker.app.data.ReaderKeys.direction(keyCode)
+        val h = com.manhwatracker.app.data.ReaderKeys.handler
+        if (next != null && h != null) {
+            if (event.repeatCount == 0) h(next)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (com.manhwatracker.app.data.ReaderKeys.direction(keyCode) != null && com.manhwatracker.app.data.ReaderKeys.handler != null) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
     companion object {
         fun open(ctx: Context) = ctx.startActivity(Intent(ctx, ExploreActivity::class.java))
 

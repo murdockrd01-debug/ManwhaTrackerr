@@ -55,6 +55,20 @@ object Prefs {
     fun readerMode(c: Context): String = ReaderTap.normalizeMode(p(c).getString("reader_mode", null))
     fun setReaderMode(c: Context, v: String) { p(c).edit().putString("reader_mode", v).apply() }
 
+    // ---- Ajustes de lectura (ver ReaderLook)
+    fun readerBg(c: Context): String = ReaderLook.normalizeBg(p(c).getString("reader_bg", null))
+    fun setReaderBg(c: Context, v: String) { p(c).edit().putString("reader_bg", v).apply() }
+    fun readerFilter(c: Context): String = ReaderLook.normalizeFilter(p(c).getString("reader_filter", null))
+    fun setReaderFilter(c: Context, v: String) { p(c).edit().putString("reader_filter", v).apply() }
+    fun readerDim(c: Context): Float = ReaderLook.dim(p(c).getFloat("reader_dim", 0f))
+    fun setReaderDim(c: Context, v: Float) { p(c).edit().putFloat("reader_dim", ReaderLook.dim(v)).apply() }
+    fun readerFit(c: Context): String = ReaderLook.normalizeFit(p(c).getString("reader_fit", null))
+    fun setReaderFit(c: Context, v: String) { p(c).edit().putString("reader_fit", v).apply() }
+    fun readerSide(c: Context): Int = ReaderLook.side(p(c).getInt("reader_side", 0))
+    fun setReaderSide(c: Context, v: Int) { p(c).edit().putInt("reader_side", ReaderLook.side(v)).apply() }
+    fun readerVolume(c: Context): Boolean = p(c).getBoolean("reader_volume", false)
+    fun setReaderVolume(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_volume", on).apply() }
+
     // ---- Descargas
     fun wifiOnly(c: Context): Boolean = p(c).getBoolean("dl_wifi_only", false)
     fun setWifiOnly(c: Context, on: Boolean) { p(c).edit().putBoolean("dl_wifi_only", on).apply() }

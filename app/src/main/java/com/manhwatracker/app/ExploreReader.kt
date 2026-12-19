@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,6 +169,40 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     var recorded by remember(index) { mutableStateOf(false) }
     fun curIndex() = if (paged) pagerState.currentPage else listState.firstVisibleItemIndex
 
+    // Ajustes de lectura (ver ReaderLook): fondo, filtro de color, oscurecer, ajuste de página, márgenes y botones de volumen.
+    val look = com.manhwatracker.app.data.ReaderLook
+    var bg by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerBg(ctx)) }
+    var filter by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerFilter(ctx)) }
+    var dim by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerDim(ctx)) }
+    var fitMode by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerFit(ctx)) }
+    var side by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerSide(ctx)) }
+    var volumeKeys by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerVolume(ctx)) }
+    var showLook by remember { mutableStateOf(false) }
+    val colorFilter = remember(filter) {
+        look.matrix(filter)?.let { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(it)) }
+    }
+
+    // Volumen abajo = siguiente, volumen arriba = anterior. En paginado pasa de página; en vertical baja o sube casi una pantalla.
+    fun step(next: Boolean) {
+        if (total == 0) return
+        if (paged) {
+            val cur = pagerState.currentPage
+            if (next) {
+                if (cur < total) scope.launch { pagerState.animateScrollToPage(cur + 1) } else if (index < chapters.lastIndex) index++
+            } else {
+                if (cur > 0) scope.launch { pagerState.animateScrollToPage(cur - 1) } else if (index > 0) index--
+            }
+        } else {
+            val h = listState.layoutInfo.viewportSize.height
+            scope.launch { listState.animateScrollBy((if (next) 0.85f else -0.85f) * h) }
+        }
+    }
+    val stepNow = androidx.compose.runtime.rememberUpdatedState({ n: Boolean -> step(n) })
+    DisposableEffect(volumeKeys) {
+        if (volumeKeys) com.manhwatracker.app.data.ReaderKeys.handler = { n -> stepNow.value(n); true }
+        onDispose { com.manhwatracker.app.data.ReaderKeys.handler = null }
+    }
+
     // "Bajar solos los siguientes": al empezar a leer un capítulo se piden los próximos 3 (solo si hay internet).
     LaunchedEffect(index, positioned) {
         if (!positioned || !com.manhwatracker.app.data.Prefs.autoNext(ctx)) return@LaunchedEffect
@@ -292,8 +328,13 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         }
         when (st) {
             is PageState.Ready ->
-                if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio))
+                if (fit && fitMode == look.FIT_WIDTH) Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio))
+                }
+                else if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
+                else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio))
+                }
             is PageState.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text("Página ${i + 1}: " + st.msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { states.remove(i) }) { Text("Reintentar") }
@@ -335,7 +376,7 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         com.manhwatracker.app.data.Prefs.setReaderMode(ctx, m)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(look.bgColor(bg)?.let { Modifier.background(androidx.compose.ui.graphics.Color(it)) } ?: Modifier)) {
         val list = pages
         when {
             failure != null -> Column(Modifier.statusBarsPadding().padding(16.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -408,6 +449,20 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
             }
         }
 
+        // Velos de color (modo noche) y para oscurecer: no capturan toques, así que se sigue leyendo y pasando de página igual.
+        val tint = look.nightTint(filter)
+        if (tint != 0) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(tint)))
+        if (dim > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
+        if (showLook) ReaderLookDialog(
+            bg = bg, onBg = { bg = it; com.manhwatracker.app.data.Prefs.setReaderBg(ctx, it) },
+            filter = filter, onFilter = { filter = it; com.manhwatracker.app.data.Prefs.setReaderFilter(ctx, it) },
+            dim = dim, onDim = { dim = look.dim(it) }, onDimDone = { com.manhwatracker.app.data.Prefs.setReaderDim(ctx, dim) },
+            fit = fitMode, onFit = { fitMode = it; com.manhwatracker.app.data.Prefs.setReaderFit(ctx, it) },
+            side = side, onSide = { side = it; com.manhwatracker.app.data.Prefs.setReaderSide(ctx, it) },
+            volume = volumeKeys, onVolume = { volumeKeys = it; com.manhwatracker.app.data.Prefs.setReaderVolume(ctx, it) },
+            paged = paged, onClose = { showLook = false }
+        )
+
         if (controls) Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
             Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver")) }
@@ -430,6 +485,7 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
                         ).forEach { (m, label) ->
                             DropdownMenuItem(text = { Text((if (mode == m) "✓ " else "") + label) }, onClick = { menu = false; if (mode != m) setMode(m) })
                         }
+                        DropdownMenuItem(text = { Text("Ajustes de lectura…") }, onClick = { menu = false; showLook = true })
                         DropdownMenuItem(text = { Text("⌂ Ir a Fuentes") }, onClick = { menu = false; onHome() })
                         DropdownMenuItem(
                             text = { Text((if (autoAdvance) "✓ " else "") + "Pasar solo al siguiente capítulo") },
@@ -531,3 +587,59 @@ internal fun Modifier.zoomable(z: ZoomState, list: LazyListState, onTap: () -> U
         val p = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
         layout(constraints.maxWidth, p.height) { p.place(z.offX.toInt(), 0) }
     }
+
+/** Ventana de ajustes de lectura. Cada cambio se aplica y se guarda al momento. */
+@Composable
+private fun ReaderLookDialog(
+    bg: String, onBg: (String) -> Unit,
+    filter: String, onFilter: (String) -> Unit,
+    dim: Float, onDim: (Float) -> Unit, onDimDone: () -> Unit,
+    fit: String, onFit: (String) -> Unit,
+    side: Int, onSide: (Int) -> Unit,
+    volume: Boolean, onVolume: (Boolean) -> Unit,
+    paged: Boolean, onClose: () -> Unit
+) {
+    val look = com.manhwatracker.app.data.ReaderLook
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Ajustes de lectura") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Fondo", fontWeight = FontWeight.SemiBold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(look.BG_THEME to "Tema", look.BG_BLACK to "Negro", look.BG_GRAY to "Gris", look.BG_WHITE to "Blanco").forEach { (k, label) ->
+                        FilterChip(selected = bg == k, onClick = { onBg(k) }, label = { Text(label) })
+                    }
+                }
+                Text("Filtro de color", fontWeight = FontWeight.SemiBold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(look.FILTER_NONE to "Ninguno", look.FILTER_SEPIA to "Sepia", look.FILTER_GRAY to "Grises", look.FILTER_NIGHT to "Noche").forEach { (k, label) ->
+                        FilterChip(selected = filter == k, onClick = { onFilter(k) }, label = { Text(label) })
+                    }
+                }
+                Text("Oscurecer", fontWeight = FontWeight.SemiBold)
+                androidx.compose.material3.Slider(value = dim, onValueChange = onDim, onValueChangeFinished = onDimDone, valueRange = 0f..look.MAX_DIM)
+                if (paged) {
+                    Text("Ajuste de la página (modo paginado)", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(look.FIT_SCREEN to "Pantalla entera", look.FIT_WIDTH to "Al ancho").forEach { (k, label) ->
+                            FilterChip(selected = fit == k, onClick = { onFit(k) }, label = { Text(label) })
+                        }
+                    }
+                } else {
+                    Text("Márgenes laterales (modo vertical)", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        look.sidePaddings.forEach { v ->
+                            FilterChip(selected = side == v, onClick = { onSide(v) }, label = { Text(if (v == 0) "Ninguno" else "$v%") })
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Botones de volumen para pasar de página", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = volume, onCheckedChange = onVolume)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Listo") } }
+    )
+}

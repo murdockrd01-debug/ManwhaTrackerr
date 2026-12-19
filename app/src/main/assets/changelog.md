@@ -1,3 +1,6 @@
+## 5.49.0
+- **Ajustes de lectura** (en el lector: ⋮ → "Ajustes de lectura…"): color de **fondo** (tema, negro, gris o blanco), **filtro de color** (sepia, grises o modo noche con velo cálido), **oscurecer** la pantalla más allá del brillo del teléfono, **ajuste de la página** en modo paginado (pantalla entera o al ancho), **márgenes laterales** en modo vertical, y **botones de volumen** para pasar de página (volumen abajo = siguiente, arriba = anterior). Todo se guarda y se aplica al momento. Con los botones de volumen desactivados, el volumen funciona normal.
+
 ## 5.48.0
 - **Deshacer al eliminar un manhwa**: después de eliminar uno aparece un aviso abajo con el botón "Deshacer". Si te equivocas, lo recuperas al instante (y la sincronización no lo vuelve a quitar). El mensaje de confirmación ahora también avisa de que, al sincronizar, se quita de tus otros dispositivos.
 
