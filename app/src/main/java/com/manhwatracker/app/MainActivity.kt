@@ -214,6 +214,20 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
     val entries by vm.entries.collectAsState()
     var listFilter by rememberSaveable { mutableStateOf<Long?>(null) }
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var extraFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    // Títulos con capítulos descargados (se lee de disco fuera del hilo principal).
+    var downloadedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(extraFilter, all.size) {
+        if (extraFilter == com.manhwatracker.app.data.LibraryFilter.DOWNLOADED) {
+            downloadedKeys = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    com.manhwatracker.app.ext.OfflineStore.downloadedManga(context)
+                        .filter { it.chapters > 0 }
+                        .map { titleKeyOf(it.saved.manga.title) }.toSet()
+                }.getOrDefault(emptySet())
+            }
+        }
+    }
     var newList by remember { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -235,11 +249,14 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
             .take(14)
     }
 
-    val shown = remember(all, filter, query, sort, listFilter, genreFilter, entries) {
+    val shown = remember(all, filter, query, sort, listFilter, genreFilter, entries, extraFilter, downloadedKeys) {
         val inList = listFilter?.let { id -> entries.filter { it.listId == id }.map { it.titleKey }.toSet() }
         val byList = if (inList == null) all else all.filter { it.titleKey in inList }
         val byGenre = if (genreFilter == null) byList else byList.filter { genreFilter in Genres.parse(it.genres) }
-        val byStatus = if (filter == null) byGenre else byGenre.filter { it.status == filter }
+        val byExtra = if (extraFilter == null) byGenre else byGenre.filter {
+            com.manhwatracker.app.data.LibraryFilter.matches(extraFilter, it.lastChapter, it.totalChapters, it.titleKey, downloadedKeys)
+        }
+        val byStatus = if (filter == null) byExtra else byExtra.filter { it.status == filter }
         // titleKey ya viene sin mayúsculas, espacios ni símbolos: la búsqueda los ignora también.
         val key = titleKeyOf(query.trim())
         val bySearch = if (query.isBlank()) byStatus else byStatus.filter { it.titleKey.contains(key) }
@@ -296,9 +313,9 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
                     Icon(Icons.Filled.Search, contentDescription = tr("Buscar"))
                 }
                 FilterChip(
-                    selected = listFilter != null || genreFilter != null,
+                    selected = listFilter != null || genreFilter != null || extraFilter != null,
                     onClick = { showFilters = true },
-                    label = { Text("Filtros" + if (listFilter != null || genreFilter != null) " •" else "") }
+                    label = { Text("Filtros" + if (listFilter != null || genreFilter != null || extraFilter != null) " •" else "") }
                 )
                 Spacer(Modifier.width(8.dp))
                 Row(
@@ -348,7 +365,7 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
             }
         }
 
-        if (activeList != null || genreFilter != null) {
+        if (activeList != null || genreFilter != null || extraFilter != null) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -356,6 +373,11 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
                 if (activeList != null) InputChip(
                     selected = true, onClick = { listFilter = null },
                     label = { Text("Lista: ${activeList.name}") },
+                    trailingIcon = { Icon(Icons.Filled.Clear, contentDescription = tr("Quitar filtro"), modifier = Modifier.size(16.dp)) }
+                )
+                if (extraFilter != null) InputChip(
+                    selected = true, onClick = { extraFilter = null },
+                    label = { Text(com.manhwatracker.app.data.LibraryFilter.label(extraFilter!!)) },
                     trailingIcon = { Icon(Icons.Filled.Clear, contentDescription = tr("Quitar filtro"), modifier = Modifier.size(16.dp)) }
                 )
                 if (genreFilter != null) InputChip(
@@ -373,6 +395,8 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
                         all.isEmpty() ->
                             "Aún no tienes nada.\n\nVe a Más → Importar copia de otra app y elige un archivo .tachibk, o usa el botón + para agregar uno a mano."
                         query.isNotBlank() -> "Nada coincide con “${query.trim()}”."
+                        extraFilter == com.manhwatracker.app.data.LibraryFilter.DOWNLOADED -> "Ninguno de tus manhwas tiene capítulos descargados con ese nombre."
+                        extraFilter == com.manhwatracker.app.data.LibraryFilter.UNREAD -> "No tienes manhwas con capítulos por leer (solo cuentan los que tienen el total de capítulos conocido)."
                         else -> "No hay manhwas en esta categoría."
                     }
                 )
@@ -420,6 +444,16 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Text("Mostrar", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    com.manhwatracker.app.data.LibraryFilter.all.forEach { f ->
+                        FilterChip(
+                            selected = extraFilter == f,
+                            onClick = { extraFilter = if (extraFilter == f) null else f },
+                            label = { Text(com.manhwatracker.app.data.LibraryFilter.label(f)) }
+                        )
+                    }
+                }
                 Text("Listas", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     lists.forEach { l ->
@@ -450,7 +484,7 @@ fun ListScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { listFilter = null; genreFilter = null }) { Text("Quitar filtros") }
+                    TextButton(onClick = { listFilter = null; genreFilter = null; extraFilter = null }) { Text("Quitar filtros") }
                     TextButton(onClick = { showFilters = false }) { Text("Listo") }
                 }
             }

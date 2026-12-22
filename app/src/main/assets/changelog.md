@@ -1,3 +1,6 @@
+## 5.51.0
+- **Filtros nuevos en la biblioteca**: en "Filtros" ahora hay una sección "Mostrar" con **Con capítulos por leer** (los que aún no terminaste y de los que se sabe el total) y **Con capítulos descargados** (los que tienes guardados para leer sin internet). Se pueden combinar con estado, lista y género, y se quitan con "Quitar filtros".
+
 ## 5.50.0
 - **Más ajustes de lectura** (⋮ → "Ajustes de lectura…"): **orientación** bloqueada (automática, vertical u horizontal) solo mientras lees, **invertir las zonas de toque** (izquierda y derecha) y **mostrar el número de página** ("3/24") abajo.
 
