@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -156,6 +157,8 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { if (total > 0) total + 1 else 0 })
     // Zoom con dos dedos del modo por páginas; vuelve al tamaño normal al cambiar de página o de capítulo.
     var pz by remember { mutableStateOf(com.manhwatracker.app.data.PageZoom.T()) }
+    // Página sobre la que se mantuvo pulsado (archivo, número) para guardarla o compartirla.
+    var pageMenu by remember { mutableStateOf<Pair<File, Int>?>(null) }
     LaunchedEffect(pagerState.currentPage, index) { pz = com.manhwatracker.app.data.PageZoom.T() }
     var mode by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerMode(ctx)) }
     val paged = mode != com.manhwatracker.app.data.ReaderTap.VERTICAL
@@ -338,11 +341,11 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         when (st) {
             is PageState.Ready ->
                 if (fit && fitMode == look.FIT_WIDTH) Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio))
+                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
                 }
-                else if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
+                else if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, colorFilter = colorFilter, modifier = Modifier.fillMaxSize().onPageLongPress { pageMenu = st.file to i })
                 else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio))
+                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
                 }
             is PageState.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(tr("Página") + " ${i + 1}: " + tr(com.manhwatracker.app.data.FriendlyError.network(st.msg)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -465,6 +468,20 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         val tint = look.nightTint(filter)
         if (tint != 0) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(tint)))
         if (dim > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
+        pageMenu?.let { (file, pi) ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pageMenu = null },
+                title = { Text("Página ${pi + 1}") },
+                text = { Text(linkTitle ?: manga.title) },
+                confirmButton = {
+                    Row {
+                        TextButton(onClick = { sharePage(ctx, file, linkTitle ?: manga.title, chapter.name, pi + 1); pageMenu = null }) { Text("Compartir") }
+                        if (android.os.Build.VERSION.SDK_INT >= 29) TextButton(onClick = { savePage(ctx, file, linkTitle ?: manga.title, chapter.name, pi + 1); pageMenu = null }) { Text("Guardar en la galería") }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { pageMenu = null }) { Text("Cancelar") } }
+            )
+        }
         if (showLook) ReaderLookDialog(
             bg = bg, onBg = { bg = it; com.manhwatracker.app.data.Prefs.setReaderBg(ctx, it) },
             filter = filter, onFilter = { filter = it; com.manhwatracker.app.data.Prefs.setReaderFilter(ctx, it) },
@@ -684,4 +701,59 @@ private fun ReaderLookDialog(
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Listo") } }
     )
+}
+
+
+/** Mantener pulsado sobre la imagen. No consume los toques normales (pasar de página, mostrar controles). */
+internal fun Modifier.onPageLongPress(action: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val lp = awaitLongPressOrCancellation(down.id)
+        if (lp != null) {
+            action()
+            // Se consume el resto del gesto para que al soltar no cuente como toque (no pasa de página).
+            do {
+                val ev = awaitPointerEvent()
+                ev.changes.forEach { it.consume() }
+            } while (ev.changes.any { it.pressed })
+        }
+    }
+}
+
+private fun pageMime(f: File): String? = android.graphics.BitmapFactory.Options().let { o ->
+    o.inJustDecodeBounds = true
+    runCatching { android.graphics.BitmapFactory.decodeFile(f.absolutePath, o) }
+    o.outMimeType
+}
+
+internal fun sharePage(ctx: Context, file: File, title: String, chapter: String, page: Int) {
+    runCatching {
+        val mime = pageMime(file)
+        val dir = File(ctx.cacheDir, "pages").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val out = File(dir, com.manhwatracker.app.data.PageSave.fileName(title, chapter, page, com.manhwatracker.app.data.PageSave.extFor(mime)))
+        file.copyTo(out, overwrite = true)
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", out)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = com.manhwatracker.app.data.PageSave.mimeFor(mime)
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newRawUri(null, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { android.widget.Toast.makeText(ctx, tr("No se pudo compartir la página"), android.widget.Toast.LENGTH_SHORT).show() }
+}
+
+/** Guarda en Imágenes/Lectoon (Android 10 o más: no necesita permisos). */
+internal fun savePage(ctx: Context, file: File, title: String, chapter: String, page: Int) {
+    val ok = runCatching {
+        val mime = pageMime(file)
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, com.manhwatracker.app.data.PageSave.fileName(title, chapter, page, com.manhwatracker.app.data.PageSave.extFor(mime)))
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, com.manhwatracker.app.data.PageSave.mimeFor(mime))
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Lectoon")
+        }
+        val uri = ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("sin destino")
+        ctx.contentResolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
+    }.isSuccess
+    android.widget.Toast.makeText(ctx, tr(if (ok) "Guardada en Imágenes → Lectoon" else "No se pudo guardar la página"), android.widget.Toast.LENGTH_SHORT).show()
 }

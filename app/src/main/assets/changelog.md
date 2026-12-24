@@ -1,3 +1,6 @@
+## 5.53.0
+- **Guardar o compartir una página**: en el lector, mantén pulsada una página y elige **Compartir** o **Guardar en la galería** (se guarda en Imágenes → Lectoon, con el nombre del manhwa y el capítulo). Guardar en la galería funciona en Android 10 o más nuevo; en uno más viejo queda Compartir. Pasar de página con un toque sigue igual.
+
 ## 5.52.0
 - **Errores más claros**: cuando una página no carga en el lector ahora dice el motivo en palabras (sin internet, la fuente tardó demasiado, la fuente bloqueó el acceso, ya no tiene la página…) en vez de un texto técnico, y tiene el botón "Copiar detalle". Lo mismo en la lista de extensiones que no cargan: explica qué pasó y "Copiar diagnóstico" sigue ahí. Solo cambia lo que se muestra; las extensiones funcionan igual.
 
