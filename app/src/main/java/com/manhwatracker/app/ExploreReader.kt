@@ -345,8 +345,11 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
                     AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio))
                 }
             is PageState.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("Página ${i + 1}: " + st.msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { states.remove(i) }) { Text("Reintentar") }
+                Text(tr("Página") + " ${i + 1}: " + tr(com.manhwatracker.app.data.FriendlyError.network(st.msg)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Row {
+                    TextButton(onClick = { states.remove(i) }) { Text("Reintentar") }
+                    TextButton(onClick = { copyText(ctx, st.msg) }) { Text("Copiar detalle") }
+                }
             }
             else -> Box(if (fit) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }

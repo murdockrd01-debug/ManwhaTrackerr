@@ -1,3 +1,6 @@
+## 5.52.0
+- **Errores más claros**: cuando una página no carga en el lector ahora dice el motivo en palabras (sin internet, la fuente tardó demasiado, la fuente bloqueó el acceso, ya no tiene la página…) en vez de un texto técnico, y tiene el botón "Copiar detalle". Lo mismo en la lista de extensiones que no cargan: explica qué pasó y "Copiar diagnóstico" sigue ahí. Solo cambia lo que se muestra; las extensiones funcionan igual.
+
 ## 5.51.0
 - **Filtros nuevos en la biblioteca**: en "Filtros" ahora hay una sección "Mostrar" con **Con capítulos por leer** (los que aún no terminaste y de los que se sabe el total) y **Con capítulos descargados** (los que tienes guardados para leer sin internet). Se pueden combinar con estado, lista y género, y se quitan con "Quitar filtros".
 

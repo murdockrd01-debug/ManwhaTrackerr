@@ -303,7 +303,7 @@ internal fun HomeScreen(onSearch: (String) -> Unit, onExit: () -> Unit, onOpen: 
                 is ExtensionHost.Result.Fail -> item(key = row.pkg) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(row.pkg.substringAfterLast('.'), fontWeight = FontWeight.SemiBold)
-                        Text("No se pudo cargar: " + r.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
+                        Text(tr(com.manhwatracker.app.data.FriendlyError.extension(r.message)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2)
                         TextButton(onClick = { copyText(ctx, r.message + "\n" + r.detail.take(3000)) }) { Text("Copiar diagnóstico") }
                     }
                 }
