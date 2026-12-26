@@ -127,7 +127,7 @@ import java.util.Date
 
 private sealed class PageState {
     object Loading : PageState()
-    class Ready(val file: File, val ratio: Float) : PageState()
+    class Ready(val file: File, val ratio: Float, val crop: com.manhwatracker.app.data.PageCrop.Crop = com.manhwatracker.app.data.PageCrop.NONE) : PageState()
     class Err(val msg: String) : PageState()
 }
 
@@ -150,6 +150,8 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     var attempt by remember(index) { mutableStateOf(0) }
     var haveLabel by remember(index) { mutableStateOf<String?>(null) }
     val states = remember(index) { mutableStateMapOf<Int, PageState>() }
+    // Sube al reintentar o al cambiar el recorte, para que las páginas vuelvan a cargarse.
+    var reload by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Una lista nueva por capítulo: si no, el capítulo siguiente heredaba la posición (al final) del anterior.
     val listState = remember(index) { LazyListState() }
     val total = pages?.size ?: 0
@@ -183,6 +185,8 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     var orient by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerOrient(ctx)) }
     var invertTap by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerInvertTap(ctx)) }
     var pageNum by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerPageNum(ctx)) }
+    var cropBorders by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.readerCrop(ctx)) }
+    val screenPx = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
     var showLook by remember { mutableStateOf(false) }
     // Orientación bloqueada solo mientras lees; al salir del lector vuelve a automática.
     DisposableEffect(orient) {
@@ -325,12 +329,14 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
     @Composable
     fun PageView(i: Int, list: List<Page>, fit: Boolean) {
         val st = states[i]
-        LaunchedEffect(i, index) {
+        LaunchedEffect(i, index, reload) {
             if (states[i] == null) {
                 states[i] = PageState.Loading
                 states[i] = try {
                     val f = OnlineStore.pageFile(ctx, src, key, list[i])
-                    PageState.Ready(f, com.manhwatracker.app.data.ReaderSource.ratio(ctx, f) ?: 0.7f)
+                    val base = com.manhwatracker.app.data.ReaderSource.ratio(ctx, f) ?: 0.7f
+                    val crop = if (cropBorders) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.manhwatracker.app.data.ReaderSource.cropFor(f) } else com.manhwatracker.app.data.PageCrop.NONE
+                    PageState.Ready(f, if (crop.none) base else com.manhwatracker.app.data.PageCrop.ratio(base, crop), crop)
                 } catch (e: CancellationException) {
                     // La página salió de pantalla antes de terminar: no es un error, se pide de nuevo al volver.
                     states.remove(i)
@@ -341,16 +347,16 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
         when (st) {
             is PageState.Ready ->
                 if (fit && fitMode == look.FIT_WIDTH) Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
+                    AsyncImage(model = pageModel(ctx, st, screenPx), contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth().aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
                 }
-                else if (fit) AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.Fit, colorFilter = colorFilter, modifier = Modifier.fillMaxSize().onPageLongPress { pageMenu = st.file to i })
+                else if (fit) AsyncImage(model = pageModel(ctx, st, screenPx), contentDescription = null, contentScale = ContentScale.Fit, colorFilter = colorFilter, modifier = Modifier.fillMaxSize().onPageLongPress { pageMenu = st.file to i })
                 else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AsyncImage(model = st.file, contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
+                    AsyncImage(model = pageModel(ctx, st, screenPx), contentDescription = null, contentScale = ContentScale.FillWidth, colorFilter = colorFilter, modifier = Modifier.fillMaxWidth(1f - 2f * side / 100f).aspectRatio(st.ratio).onPageLongPress { pageMenu = st.file to i })
                 }
             is PageState.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(tr("Página") + " ${i + 1}: " + tr(com.manhwatracker.app.data.FriendlyError.network(st.msg)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Row {
-                    TextButton(onClick = { states.remove(i) }) { Text("Reintentar") }
+                    TextButton(onClick = { states.remove(i); reload++ }) { Text("Reintentar") }
                     TextButton(onClick = { copyText(ctx, st.msg) }) { Text("Copiar detalle") }
                 }
             }
@@ -492,6 +498,7 @@ internal fun OnlineReader(src: Source, pkg: String, manga: SManga, chapters: Lis
             orient = orient, onOrient = { orient = it; com.manhwatracker.app.data.Prefs.setReaderOrient(ctx, it) },
             invertTap = invertTap, onInvertTap = { invertTap = it; com.manhwatracker.app.data.Prefs.setReaderInvertTap(ctx, it) },
             pageNum = pageNum, onPageNum = { pageNum = it; com.manhwatracker.app.data.Prefs.setReaderPageNum(ctx, it) },
+            crop = cropBorders, onCrop = { cropBorders = it; com.manhwatracker.app.data.Prefs.setReaderCrop(ctx, it); states.clear(); reload++ },
             paged = paged, onClose = { showLook = false }
         )
         // Número de página ("3/24"), pequeño y abajo; no captura toques.
@@ -642,6 +649,7 @@ private fun ReaderLookDialog(
     orient: String, onOrient: (String) -> Unit,
     invertTap: Boolean, onInvertTap: (Boolean) -> Unit,
     pageNum: Boolean, onPageNum: (Boolean) -> Unit,
+    crop: Boolean, onCrop: (Boolean) -> Unit,
     paged: Boolean, onClose: () -> Unit
 ) {
     val look = com.manhwatracker.app.data.ReaderLook
@@ -696,6 +704,10 @@ private fun ReaderLookDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Mostrar el número de página", modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = pageNum, onCheckedChange = onPageNum)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Recortar los bordes blancos o negros de las páginas", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = crop, onCheckedChange = onCrop)
                 }
             }
         },
@@ -757,3 +769,23 @@ internal fun savePage(ctx: Context, file: File, title: String, chapter: String, 
     }.isSuccess
     android.widget.Toast.makeText(ctx, tr(if (ok) "Guardada en Imágenes → Lectoon" else "No se pudo guardar la página"), android.widget.Toast.LENGTH_SHORT).show()
 }
+
+
+/** Recorta una página según las fracciones detectadas (solo cambia lo que se dibuja, el archivo queda igual). */
+private class CropTransformation(private val c: com.manhwatracker.app.data.PageCrop.Crop) : coil.transform.Transformation {
+    override val cacheKey: String = "crop-${c.l}-${c.t}-${c.r}-${c.b}"
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val x = (input.width * c.l).toInt().coerceIn(0, input.width - 1)
+        val y = (input.height * c.t).toInt().coerceIn(0, input.height - 1)
+        val w = (input.width * (1f - c.l - c.r)).toInt().coerceIn(1, input.width - x)
+        val h = (input.height * (1f - c.t - c.b)).toInt().coerceIn(1, input.height - y)
+        return android.graphics.Bitmap.createBitmap(input, x, y, w, h)
+    }
+}
+
+/** Qué le damos a Coil: el archivo tal cual, o con el recorte (decodificado al ancho que hará falta tras recortar). */
+private fun pageModel(ctx: Context, st: PageState.Ready, screenPx: Int): Any =
+    if (st.crop.none) st.file
+    else ImageRequest.Builder(ctx).data(st.file)
+        .size(coil.size.Size(coil.size.Dimension(((screenPx / (1f - st.crop.l - st.crop.r)).toInt()).coerceAtLeast(1)), coil.size.Dimension.Undefined))
+        .transformations(CropTransformation(st.crop)).build()

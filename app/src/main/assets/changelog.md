@@ -1,3 +1,7 @@
+## 5.54.0
+- **Recortar bordes** (lector → ⋮ → "Ajustes de lectura…" → "Recortar los bordes blancos o negros de las páginas"): quita los marcos lisos de las páginas para que el dibujo ocupe más pantalla. Viene apagado. Si la página no tiene un marco claro, queda igual; no modifica los archivos descargados ni lo que guardas o compartes.
+- **Arreglo**: el botón "Reintentar" de una página que falló ahora sí vuelve a cargarla.
+
 ## 5.53.0
 - **Guardar o compartir una página**: en el lector, mantén pulsada una página y elige **Compartir** o **Guardar en la galería** (se guarda en Imágenes → Lectoon, con el nombre del manhwa y el capítulo). Guardar en la galería funciona en Android 10 o más nuevo; en uno más viejo queda Compartir. Pasar de página con un toque sigue igual.
 
