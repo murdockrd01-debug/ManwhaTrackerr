@@ -118,7 +118,7 @@ internal fun SourceSettingsDialog(src: ConfigurableSource, onClose: () -> Unit) 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val screen = built.getOrNull()
-                if (screen == null) Text("Esta fuente no pudo mostrar sus ajustes: " + (built.exceptionOrNull()?.message ?: ""), color = MaterialTheme.colorScheme.error)
+                if (screen == null) Text(tr("Esta fuente no pudo mostrar sus ajustes.") + " " + tr(com.manhwatracker.app.data.FriendlyError.extension(built.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "")) + "\n" + (built.exceptionOrNull()?.message ?: ""), color = MaterialTheme.colorScheme.error)
                 else if (screen.preferenceCount == 0) Text("Esta fuente no tiene ajustes.")
                 else PrefItems(screen, tick, { tick++ }, { editing = it })
             }

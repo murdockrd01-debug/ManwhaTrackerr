@@ -1,3 +1,6 @@
+## 5.55.0
+- **Errores claros también al explorar**: cuando una fuente falla al listar manhwas, al abrir uno o al mostrar sus ajustes, ahora primero explica el problema en palabras (sin internet, la fuente tardó demasiado, bloqueó el acceso…) y debajo deja el texto técnico en pequeño. "Copiar diagnóstico", "Reintentar" y "Abrir sitio" siguen igual.
+
 ## 5.54.0
 - **Recortar bordes** (lector → ⋮ → "Ajustes de lectura…" → "Recortar los bordes blancos o negros de las páginas"): quita los marcos lisos de las páginas para que el dibujo ocupe más pantalla. Viene apagado. Si la página no tiene un marco claro, queda igual; no modifica los archivos descargados ni lo que guardas o compartes.
 - **Arreglo**: el botón "Reintentar" de una página que falló ahora sí vuelve a cargarla.

@@ -242,7 +242,10 @@ internal fun BrowseScreen(src: Source, initialQuery: String?, alreadyAutoOpened:
         failure?.let { f ->
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("La fuente dio un error", fontWeight = FontWeight.SemiBold)
-                Text(f.lines().first(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                val tech = f.lines().first()
+                val nice = com.manhwatracker.app.data.FriendlyError.network(tech)
+                Text(tr(nice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Text(tech, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copyText(ctx, f) }) { Text("Copiar diagnóstico") }
                     OutlinedButton(onClick = { restart() }) { Text("Reintentar") }
