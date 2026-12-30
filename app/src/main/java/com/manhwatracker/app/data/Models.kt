@@ -141,6 +141,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/** Versión 9: imagen opcional en cada palabra. Todo lo que ya tienes queda igual (sin imagen). */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `word` ADD COLUMN `image` TEXT")
+    }
+}
+
 /** Versión 8: tipo de obra (manhwa, manga, manhua). Todo lo que ya tienes queda como manhwa. */
 val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -231,7 +238,7 @@ abstract class ActivityDao {
     }
 }
 
-@Database(entities = [Manhwa::class, Word::class, Activity::class, ManhwaList::class, ListEntry::class], version = 8, exportSchema = false)
+@Database(entities = [Manhwa::class, Word::class, Activity::class, ManhwaList::class, ListEntry::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): ManhwaDao
     abstract fun words(): WordDao
@@ -248,7 +255,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "manhwa.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
             }
     }
 }

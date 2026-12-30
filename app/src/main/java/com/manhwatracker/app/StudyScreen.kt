@@ -209,6 +209,8 @@ private fun WordsPanel(vm: MainViewModel) {
     }
 
     var menuOpen by remember { mutableStateOf(false) }
+    var capImage by remember { mutableStateOf(Prefs.captureImage(context)) }
+    var autoImg by remember { mutableStateOf(Prefs.autoImage(context)) }
 
     fun toggleQuickBar(checked: Boolean) {
         if (checked) {
@@ -294,6 +296,14 @@ private fun WordsPanel(vm: MainViewModel) {
                                     toggleQuickBar(!quickBar)
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Guardar la captura como imagen de la tarjeta" + if (capImage) "  ✓" else "") },
+                                onClick = { capImage = !capImage; Prefs.setCaptureImage(context, capImage); menuOpen = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Imagen automática en palabras sueltas" + if (autoImg) "  ✓" else "") },
+                                onClick = { autoImg = !autoImg; Prefs.setAutoImage(context, autoImg); menuOpen = false }
+                            )
                         }
                     }
                 }
@@ -353,6 +363,7 @@ fun WordCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showImage by remember { mutableStateOf(false) }
     val tier = Utility.tier(w.freq, w.text)
 
     Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
@@ -398,6 +409,8 @@ fun WordCard(
                     Text(Utility.hint(tier, w.text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
                     TextButton(onClick = { if (!speaker.speak(w.text)) onUnavailable() }) { Text("🔊 Escuchar") }
                 }
+
+                CardImage(w)
 
                 // Tu propia línea de diálogo: suele ser el mejor ejemplo para recordarla.
                 w.note?.let {
@@ -448,11 +461,14 @@ fun WordCard(
                 }
                 Row {
                     TextButton(onClick = onRetry) { Text("Buscar de nuevo") }
+                    TextButton(onClick = { showImage = true }) { Text(if (w.image != null) "🖼 Cambiar imagen" else "🖼 Imagen") }
                     TextButton(onClick = { confirmDelete = true }) { Text("Eliminar") }
                 }
             }
         }
     }
+
+    if (showImage) WordImageDialog(w) { showImage = false }
 
     if (confirmDelete) {
         AlertDialog(

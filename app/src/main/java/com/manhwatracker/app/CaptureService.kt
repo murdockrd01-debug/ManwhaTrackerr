@@ -174,7 +174,7 @@ class CaptureService : AccessibilityService() {
 
     private fun show(bmp: Bitmap, items: List<CaptureOverlay.Piece>) {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val view = CaptureOverlay(this, bmp, items, onSave = { picked -> save(picked) }, onClose = { close() })
+        val view = CaptureOverlay(this, bmp, items, onSave = { picked, crops -> save(picked, crops) }, onClose = { close() })
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -201,18 +201,19 @@ class CaptureService : AccessibilityService() {
     }
 
     /** Cada elemento elegido se guarda como una palabra o frase aparte, con el último manhwa y capítulo. */
-    private fun save(picked: List<String>) {
+    private fun save(picked: List<String>, crops: List<Bitmap?>) {
         close()
         val app = applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             var added = 0
             var already = 0
-            for (raw in picked) {
+            for ((i, raw) in picked.withIndex()) {
                 val text = tidy(raw)
                 if (text.isEmpty()) continue
-                val r = WordRepo.save(app, text, Prefs.lastManhwa(app), Prefs.lastChapter(app), null)
+                val r = WordRepo.save(app, text, Prefs.lastManhwa(app), Prefs.lastChapter(app), null, crops.getOrNull(i))
                 if (r.added) added++ else already++
             }
+            crops.forEach { it?.recycle() }
             withContext(Dispatchers.Main) {
                 toast(
                     when {

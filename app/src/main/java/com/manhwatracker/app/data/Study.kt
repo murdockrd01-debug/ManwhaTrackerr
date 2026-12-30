@@ -73,6 +73,12 @@ object Prefs {
     fun setReaderOrient(c: Context, v: String) { p(c).edit().putString("reader_orient", v).apply() }
     fun readerInvertTap(c: Context): Boolean = p(c).getBoolean("reader_invert_tap", false)
     fun setReaderInvertTap(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_invert_tap", on).apply() }
+    /** Al guardar texto desde una captura, guardar también el recorte de la página como imagen de la tarjeta. */
+    fun captureImage(c: Context): Boolean = p(c).getBoolean("capture_image", true)
+    fun setCaptureImage(c: Context, on: Boolean) { p(c).edit().putBoolean("capture_image", on).apply() }
+    /** Poner sola una imagen de Wikipedia a las palabras sueltas (puede equivocarse; se puede cambiar o quitar). */
+    fun autoImage(c: Context): Boolean = p(c).getBoolean("auto_image", false)
+    fun setAutoImage(c: Context, on: Boolean) { p(c).edit().putBoolean("auto_image", on).apply() }
     fun readerCrop(c: Context): Boolean = p(c).getBoolean("reader_crop", false)
     fun setReaderCrop(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_crop", on).apply() }
     fun readerPageNum(c: Context): Boolean = p(c).getBoolean("reader_page_num", false)
@@ -671,14 +677,19 @@ object WordRepo {
         text: String,
         manhwa: String?,
         chapter: String?,
-        note: String?
+        note: String?,
+        image: android.graphics.Bitmap? = null
     ): SaveResult {
         val dao = AppDatabase.get(context).words()
         val clean = text.trim()
         if (clean.isEmpty()) return SaveResult(false, -1)
 
         val existing = dao.findByText(clean)
-        if (existing != null) return SaveResult(false, existing.id)
+        if (existing != null) {
+            // Si la tenías sin imagen y ahora llega una captura, se aprovecha.
+            if (image != null && existing.image == null) WordImages.saveBitmap(context, image, "panel")?.let { WordImages.attach(context, existing.id, it) }
+            return SaveResult(false, existing.id)
+        }
 
         val id = dao.insert(
             Word(
@@ -688,6 +699,7 @@ object WordRepo {
                 note = note?.trim()?.takeIf { it.isNotEmpty() }
             )
         )
+        if (image != null) WordImages.saveBitmap(context, image, "panel")?.let { WordImages.attach(context, id, it) }
         lookup(context, id)
         return SaveResult(true, id)
     }
@@ -714,6 +726,12 @@ object WordRepo {
                 lookupDone = translation != null || fresh.lookupDone
             )
         )
+        // Imagen automática (solo si la activaste, solo palabras sueltas y solo si no tiene ya una).
+        if (Prefs.autoImage(context) && fresh.image == null && ImageRules.eligibleForAuto(clean)) {
+            WordImages.search(clean)?.firstOrNull()?.let { c ->
+                WordImages.saveFromUrl(context, c.thumbUrl, "auto")?.let { WordImages.attach(context, id, it) }
+            }
+        }
         return translation != null
     }
 

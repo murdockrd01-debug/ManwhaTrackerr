@@ -1,3 +1,10 @@
+## 5.56.0
+- **Imágenes en las tarjetas de estudio.** Cada palabra o frase puede tener una imagen que se ve en la tarjeta del repaso (en la cara de la respuesta y en el modo escritura) y en Estudio → Palabras.
+  - **Automática desde las capturas:** al guardar texto desde una captura de pantalla (o compartiendo una imagen a Lectoon), la tarjeta guarda también un recorte de la página alrededor del texto. Se puede apagar en Estudio → Palabras → ⋮ → "Guardar la captura como imagen de la tarjeta". Si ya tenías esa palabra sin imagen, se la pone.
+  - **Con un toque:** abre una palabra y toca "🖼 Imagen": la app te muestra imágenes de Wikipedia relacionadas (puedes cambiar el texto de la búsqueda) y eliges una; o elige una foto de tu galería; o quítala.
+  - **Opcional, apagada:** "Imagen automática en palabras sueltas" (⋮) pone sola la primera imagen que encuentre a palabras de una sola palabra. Puede equivocarse, por eso viene apagada.
+  - Las imágenes se guardan solo en este teléfono (no van en la copia de seguridad ni en la sincronización todavía). Tus palabras no se tocan.
+
 ## 5.55.0
 - **Errores claros también al explorar**: cuando una fuente falla al listar manhwas, al abrir uno o al mostrar sus ajustes, ahora primero explica el problema en palabras (sin internet, la fuente tardó demasiado, bloqueó el acceso…) y debajo deja el texto técnico en pequeño. "Copiar diagnóstico", "Reintentar" y "Abrir sitio" siguen igual.
 

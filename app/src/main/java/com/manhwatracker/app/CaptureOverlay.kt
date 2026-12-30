@@ -19,7 +19,8 @@ class CaptureOverlay(
     context: Context,
     private var bitmap: Bitmap?,
     private val items: List<Piece>,
-    private val onSave: (List<String>) -> Unit,
+    /** Textos elegidos (de arriba abajo) y, para cada uno, un recorte de la captura a su alrededor (puede ser null). */
+    private val onSave: (List<String>, List<Bitmap?>) -> Unit,
     private val onClose: () -> Unit
 ) : View(context) {
 
@@ -55,7 +56,10 @@ class CaptureOverlay(
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (cancelBtn.contains(e.x, e.y)) { onClose(); return true }
             if (saveBtn.contains(e.x, e.y)) {
-                if (count() > 0) onSave(picked())
+                if (count() > 0) {
+                    val p = pickedWithBlocks()
+                    onSave(p.map { it.first }, p.map { cropAround(it.second) })
+                }
                 return true
             }
             val i = items.indexOfFirst { scaled(it.rect).contains(e.x, e.y) }
@@ -86,15 +90,24 @@ class CaptureOverlay(
 
     private fun count() = selectedBlocks.size + selectedWords.size
 
-    /** Los elegidos, de arriba abajo. */
-    private fun picked(): List<String> {
-        val all = mutableListOf<Pair<Int, String>>()
-        selectedBlocks.forEach { all += items[it].rect.top to items[it].text }
+    /** Los elegidos, de arriba abajo, cada uno con el rectángulo de su globo (para recortar la imagen). */
+    private fun pickedWithBlocks(): List<Pair<String, Rect>> {
+        val all = mutableListOf<Triple<Int, String, Rect>>()
+        selectedBlocks.forEach { all += Triple(items[it].rect.top, items[it].text, items[it].rect) }
         selectedWords.forEach { (b, w) ->
             val p = items[b].words[w]
-            all += p.rect.top to p.text.trim('.', ',', '!', '?', '"', '“', '”', ':', ';')
+            all += Triple(p.rect.top, p.text.trim('.', ',', '!', '?', '"', '“', '”', ':', ';'), items[b].rect)
         }
-        return all.sortedBy { it.first }.map { it.second }
+        return all.sortedBy { it.first }.map { it.second to it.third }
+    }
+
+    /** Copia del recorte de la captura alrededor de [r]; null si no se pudo o si el usuario lo desactivó. */
+    private fun cropAround(r: Rect): Bitmap? {
+        val b = bitmap ?: return null
+        if (!com.manhwatracker.app.data.Prefs.captureImage(context)) return null
+        return com.manhwatracker.app.data.WordImages.crop(
+            b, com.manhwatracker.app.data.ImageRules.panelAround(b.width, b.height, r.left, r.top, r.right, r.bottom)
+        )
     }
 
     override fun onDraw(canvas: Canvas) {

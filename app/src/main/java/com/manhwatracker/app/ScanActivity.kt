@@ -166,10 +166,20 @@ private fun ScanScreen(uri: Uri, onClose: () -> Unit) {
         val clean = t.trim()
         if (clean.isEmpty()) return
         saved = saved + clean.lowercase()
+        // Recorte de la página alrededor del texto elegido, para la imagen de la tarjeta.
+        val panel: Bitmap? = bitmap?.let { b ->
+            val sel = selected.mapNotNull { lines.getOrNull(it) }
+            if (sel.isEmpty() || !Prefs.captureImage(ctx)) null
+            else com.manhwatracker.app.data.WordImages.crop(b, com.manhwatracker.app.data.ImageRules.panelAround(
+                b.width, b.height, sel.minOf { it.left }.toInt(), sel.minOf { it.top }.toInt(),
+                sel.maxOf { it.right }.toInt(), sel.maxOf { it.bottom }.toInt()
+            ))
+        }
         scope.launch {
             val r = withContext(Dispatchers.IO) {
-                WordRepo.save(ctx.applicationContext, clean, manhwa, chapter, null)
+                WordRepo.save(ctx.applicationContext, clean, manhwa, chapter, null, panel)
             }
+            panel?.recycle()
             message = if (r.added) "Guardada: $clean" else "Ya la tenías guardada"
         }
     }

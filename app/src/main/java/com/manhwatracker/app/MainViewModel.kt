@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.manhwatracker.app.data.Activity
 import com.manhwatracker.app.data.ActivityKind
 import com.manhwatracker.app.data.DiscoverDisk
+import com.manhwatracker.app.data.WordImages
 import com.manhwatracker.app.data.ListImport
 import com.manhwatracker.app.data.AniList
 import com.manhwatracker.app.data.AutoSync
@@ -139,7 +140,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteWord(w: Word) {
         viewModelScope.launch {
             wordDao.delete(w)
-            withContext(Dispatchers.IO) { Tombstones.recordWord(getApplication<Application>(), w.text) }
+            withContext(Dispatchers.IO) {
+                Tombstones.recordWord(getApplication<Application>(), w.text)
+                WordImages.delete(getApplication<Application>(), w.image)
+            }
         }
     }
 

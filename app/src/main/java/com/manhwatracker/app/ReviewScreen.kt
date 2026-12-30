@@ -476,6 +476,7 @@ private fun FlipCard(
                                 color = MaterialTheme.colorScheme.primary,
                                 textAlign = TextAlign.Center
                             )
+                            CardImage(w)
                             SpeakButton(w.text, speaker, onUnavailable)
                             WordDetails(w)
                             Text(
@@ -534,6 +535,7 @@ private fun WriteCard(
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
                 )
+                CardImage(w, maxHeight = 150.dp)
 
                 if (showHint && result == null) {
                     Surface(shape = RoundedCornerShape(14.dp), color = Warn.copy(alpha = 0.16f)) {

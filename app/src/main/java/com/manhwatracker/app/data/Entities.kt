@@ -111,7 +111,9 @@ data class Word(
     /** Cuándo se marcó como aprendida (milisegundos). 0 = no se sabe o no está aprendida. */
     @ColumnInfo(defaultValue = "0") val learnedAt: Long = 0,
     /** Veces por millón de palabras en inglés (para saber qué tan útil es). -1 = todavía no se consultó. */
-    @ColumnInfo(defaultValue = "-1") val freq: Double = -1.0
+    @ColumnInfo(defaultValue = "-1") val freq: Double = -1.0,
+    /** Nombre del archivo de la imagen de la tarjeta (carpeta word-images). null = sin imagen. No entra en copias ni sincronización. */
+    val image: String? = null
 )
 
 /**
