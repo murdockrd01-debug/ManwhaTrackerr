@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.manhwatracker.app.data.Pronounce
+import com.manhwatracker.app.data.Srs
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
@@ -118,18 +120,37 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
         known = 0
         missed = 0
         flipped = false
+        undo = null
         attempt++
         loaded = true
     }
 
-    fun answer(isKnown: Boolean) {
+    // Para "Deshacer": cómo estaba todo antes de la última respuesta.
+    var undo by remember { mutableStateOf<UndoState?>(null) }
+
+    fun answer(grade: Srs.Grade) {
         val current = queue.firstOrNull() ?: return
-        vm.reviewed(current, isKnown)
+        val snapshot = UndoState(null, 0L, queue, known, missed)
+        undo = null
+        vm.reviewed(current, grade) { before, at -> undo = snapshot.copy(before = before, at = at) }
         // Si la fallas, vuelve a salir al final de esta ronda.
-        queue = if (isKnown) queue.drop(1) else queue.drop(1) + current
-        if (isKnown) known++ else missed++
+        val again = grade == Srs.Grade.AGAIN
+        queue = if (again) queue.drop(1) + current else queue.drop(1)
+        if (again) missed++ else known++
         flipped = false
         attempt++
+    }
+
+    fun answer(isKnown: Boolean) = answer(if (isKnown) Srs.Grade.GOOD else Srs.Grade.AGAIN)
+
+    fun undoLast() {
+        val u = undo ?: return
+        val before = u.before ?: return
+        vm.undoReview(before, u.at)
+        queue = u.queue; known = u.known; missed = u.missed
+        flipped = false
+        attempt++
+        undo = null
     }
 
     val now = System.currentTimeMillis()
@@ -266,24 +287,39 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
                     } else {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Button(
-                                onClick = { answer(false) },
-                                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE5736A), contentColor = Color.White)
-                            ) { Text("✗  No la sabía", fontWeight = FontWeight.SemiBold) }
-                            Button(
-                                onClick = { answer(true) },
-                                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2FA36B), contentColor = Color.White)
-                            ) { Text("✓  La sabía", fontWeight = FontWeight.SemiBold) }
+                            GradeButton("Otra vez", w, Srs.Grade.AGAIN, Color(0xFFE5736A), Modifier.weight(1f)) { answer(it) }
+                            GradeButton("Difícil", w, Srs.Grade.HARD, Color(0xFFF0A93B), Modifier.weight(1f)) { answer(it) }
+                            GradeButton("Bien", w, Srs.Grade.GOOD, Color(0xFF2FA36B), Modifier.weight(1f)) { answer(it) }
+                            GradeButton("Fácil", w, Srs.Grade.EASY, Color(0xFF3B82C4), Modifier.weight(1f)) { answer(it) }
                         }
                     }
                 }
+                if (undo?.before != null) {
+                    TextButton(onClick = { undoLast() }) { Text("↩ Deshacer la última respuesta") }
+                }
             }
+        }
+    }
+}
+
+/** Estado para deshacer la última respuesta. */
+private data class UndoState(val before: Word?, val at: Long, val queue: List<Word>, val known: Int, val missed: Int)
+
+/** Botón de nota con el tiempo que tardaría en volver la tarjeta. */
+@Composable
+private fun GradeButton(label: String, w: Word, g: Srs.Grade, color: Color, modifier: Modifier, onClick: (Srs.Grade) -> Unit) {
+    Button(
+        onClick = { onClick(g) },
+        modifier = modifier.heightIn(min = 60.dp),
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+            Text(tr(Srs.previewLabel(w, g)), fontSize = 11.sp, maxLines = 1)
         }
     }
 }

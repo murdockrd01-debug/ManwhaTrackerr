@@ -34,4 +34,34 @@ class SrsTest {
         assertEquals(listOf(2L, 3L, 1L), Srs.queue(ws, now, false, null, false, true).map { it.id })
         assertEquals(listOf(1L, 3L, 2L), Srs.queue(ws, now, false, null, false, false).map { it.id })
     }
+
+    private val H = 3_600_000L
+    @Test fun hardStaysInBoxAndReturnsSooner() {
+        val a = Srs.grade(Word(text = "a", box = 0), Srs.Grade.HARD, now)
+        assertEquals(0, a.box); assertEquals(now + 12 * H, a.dueAt)
+        val b = Srs.grade(Word(text = "a", box = 4), Srs.Grade.HARD, now)
+        assertEquals(4, b.box); assertEquals(now + 7 * d, b.dueAt)
+        val c = Srs.grade(Word(text = "a", box = 5), Srs.Grade.HARD, now)
+        assertTrue(!c.learned); assertEquals(5, c.box); assertEquals(now + 15 * d, c.dueAt)
+    }
+    @Test fun easySkipsTwoBoxes() {
+        val a = Srs.grade(Word(text = "a", box = 0), Srs.Grade.EASY, now)
+        assertEquals(2, a.box); assertEquals(now + 3 * d, a.dueAt)
+        val b = Srs.grade(Word(text = "a", box = 4), Srs.Grade.EASY, now)
+        assertEquals(5, b.box); assertTrue(!b.learned)
+        assertTrue(Srs.grade(Word(text = "a", box = 5), Srs.Grade.EASY, now).learned)
+    }
+    @Test fun againAndGoodMatchTheOldBehaviour() {
+        assertEquals(Srs.next(Word(text = "a", box = 2), true, now), Srs.grade(Word(text = "a", box = 2), Srs.Grade.GOOD, now))
+        assertEquals(Srs.next(Word(text = "a", box = 2), false, now), Srs.grade(Word(text = "a", box = 2), Srs.Grade.AGAIN, now))
+    }
+    @Test fun labels() {
+        assertEquals("10 min", Srs.waitLabel(10 * 60_000L))
+        assertEquals("1 min", Srs.waitLabel(1_000L))
+        assertEquals("12 h", Srs.waitLabel(12 * H))
+        assertEquals("3 d", Srs.waitLabel(3 * d))
+        assertEquals("Aprendida", Srs.previewLabel(Word(text = "a", box = 5), Srs.Grade.GOOD))
+        assertEquals("1 d", Srs.previewLabel(Word(text = "a", box = 0), Srs.Grade.GOOD))
+        assertEquals("30 d", Srs.previewLabel(Word(text = "a", box = 4), Srs.Grade.EASY))
+    }
 }

@@ -182,13 +182,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Srs.queue(wordDao.all(), System.currentTimeMillis(), all, titleKey, writing, Prefs.reviewByUse(getApplication()))
 
     /** Guarda la respuesta de una tarjeta y programa cuándo volverá a salir. */
-    fun reviewed(w: Word, known: Boolean) {
+    fun reviewed(w: Word, known: Boolean) = reviewed(w, if (known) Srs.Grade.GOOD else Srs.Grade.AGAIN)
+
+    /** [onSaved] recibe cómo estaba la palabra antes y el momento, para poder deshacer. */
+    fun reviewed(w: Word, grade: Srs.Grade, onSaved: (Word, Long) -> Unit = { _, _ -> }) {
         viewModelScope.launch {
             val fresh = wordDao.findById(w.id) ?: return@launch
-            val next = Srs.next(fresh, known, System.currentTimeMillis())
+            val at = System.currentTimeMillis()
+            val next = Srs.grade(fresh, grade, at)
             wordDao.update(next)
-            logActivity(ActivityKind.REVIEW, 1)
+            logActivity(ActivityKind.REVIEW, 1, at)
             if (next.learned && !fresh.learned) _message.value = "¡Aprendida!: ${w.text}"
+            onSaved(fresh, at)
+        }
+    }
+
+    /** Deshace la última respuesta: devuelve la palabra a como estaba y descuenta la tarjeta del día. */
+    fun undoReview(before: Word, at: Long) {
+        viewModelScope.launch {
+            if (wordDao.findById(before.id) == null) return@launch
+            wordDao.update(before)
+            logActivity(ActivityKind.REVIEW, -1, at)
         }
     }
 

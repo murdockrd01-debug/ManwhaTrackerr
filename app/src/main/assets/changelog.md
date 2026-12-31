@@ -1,3 +1,13 @@
+## 5.57.0
+- **Repaso con 4 botones** (modo tarjetas): **Otra vez**, **Difícil**, **Bien** y **Fácil**, y debajo de cada uno cuándo volvería la tarjeta (por ejemplo "10 min", "12 h", "3 d", o "Aprendida").
+  - Otra vez: vuelve a la primera caja y se repite en 10 minutos (como antes el "No la sabía").
+  - Difícil: se queda en su caja y vuelve antes (la mitad de la espera, mínimo 12 horas).
+  - Bien: sube una caja (como antes el "La sabía").
+  - Fácil: salta dos cajas. Si ya estaba en la última, se da por aprendida.
+  - Deslizar la tarjeta sigue igual (izquierda = Otra vez, derecha = Bien). Los modos escritura y voz califican solos (acierto = Bien, fallo = Otra vez).
+- **Deshacer la última respuesta**: aparece un botón "↩ Deshacer" tras responder; devuelve la palabra a como estaba y descuenta la tarjeta del día. Funciona en los tres modos.
+- Tus palabras y su progreso no cambian: usan las mismas cajas de siempre.
+
 ## 5.56.0
 - **Imágenes en las tarjetas de estudio.** Cada palabra o frase puede tener una imagen que se ve en la tarjeta del repaso (en la cara de la respuesta y en el modo escritura) y en Estudio → Palabras.
   - **Automática desde las capturas:** al guardar texto desde una captura de pantalla (o compartiendo una imagen a Lectoon), la tarjeta guarda también un recorte de la página alrededor del texto. Se puede apagar en Estudio → Palabras → ⋮ → "Guardar la captura como imagen de la tarjeta". Si ya tenías esa palabra sin imagen, se la pone.
