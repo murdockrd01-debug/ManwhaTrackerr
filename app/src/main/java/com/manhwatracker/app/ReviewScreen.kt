@@ -109,6 +109,9 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
     var missed by remember { mutableIntStateOf(0) }
     var flipped by remember { mutableStateOf(false) }
 
+    // Para "Deshacer": cómo estaba todo antes de la última respuesta.
+    var undo by remember { mutableStateOf<UndoState?>(null) }
+
     // Sube con cada respuesta; hace que lo escrito y la pista se reinicien aunque salga la misma palabra.
     var attempt by remember { mutableIntStateOf(0) }
 
@@ -124,9 +127,6 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
         attempt++
         loaded = true
     }
-
-    // Para "Deshacer": cómo estaba todo antes de la última respuesta.
-    var undo by remember { mutableStateOf<UndoState?>(null) }
 
     fun answer(grade: Srs.Grade) {
         val current = queue.firstOrNull() ?: return
