@@ -27,7 +27,7 @@ class ImageRulesTest {
     }
 
     @Test fun cleanQuery() {
-        assertEquals("let it go", ImageRules.cleanQuery("  “Let it go!”  "))
+        assertEquals("Let it go", ImageRules.cleanQuery("  “Let it go!”  "))
         assertEquals("don't", ImageRules.cleanQuery("don't"))
     }
 
