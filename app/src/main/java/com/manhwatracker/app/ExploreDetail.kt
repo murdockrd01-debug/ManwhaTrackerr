@@ -166,6 +166,8 @@ internal fun DetailScreen(src: Source, pkg: String, manga: SManga, linkTitle: St
             if (ChapterPick.newestFirst(nums)) l.reversed() else l
         }
     }
+    // Cómo se MUESTRA la lista (leer siempre usa el orden del más viejo al más nuevo: `asc`).
+    var newestFirst by remember { mutableStateOf(com.manhwatracker.app.data.Prefs.chaptersNewestFirst(ctx)) }
     // Capítulos ya bajados para leer sin conexión (se refresca cuando termina o se borra una descarga).
     val dlVer = OfflineDownloads.version
     var have by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -257,12 +259,21 @@ internal fun DetailScreen(src: Source, pkg: String, manga: SManga, linkTitle: St
         }
         if (chapters == null && failure == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         chapters?.let { list ->
-            item { Text("${list.size} capítulos · ${have.size} sin conexión", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            val shown = (asc ?: list).let { if (newestFirst) it.reversed() else it }
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${list.size} capítulos · ${have.size} sin conexión", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        newestFirst = !newestFirst
+                        com.manhwatracker.app.data.Prefs.setChaptersNewestFirst(ctx, newestFirst)
+                    }) { Text(if (newestFirst) "↕ Del 1 hacia arriba" else "↕ Más nuevo primero") }
+                }
+            }
             val nextNum = readUp?.let { up -> ChapterPick.nextNumber(list.map { ChapterPick.number(it.chapter_number, it.name) }, up) }
             if (nextNum != null) item {
                 OutlinedButton(onClick = {
-                    val i = list.indexOfFirst { ChapterPick.number(it.chapter_number, it.name)?.let { n -> Math.abs(n - nextNum) < 0.0001 } == true }
-                    if (i >= 0) scope.launch { listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - list.size + i).coerceAtLeast(0)) }
+                    val i = shown.indexOfFirst { ChapterPick.number(it.chapter_number, it.name)?.let { n -> Math.abs(n - nextNum) < 0.0001 } == true }
+                    if (i >= 0) scope.launch { listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - shown.size + i).coerceAtLeast(0)) }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Ir a mi siguiente capítulo (${ReaderProgress.fmt(nextNum)})") }
             }
             if (!offlineMode) item {
@@ -286,7 +297,7 @@ internal fun DetailScreen(src: Source, pkg: String, manga: SManga, linkTitle: St
                     Text("✕ Cancelar descargas (${OfflineDownloads.active.size})")
                 }
             }
-            items(list, key = { it.url }) { ch ->
+            items(shown, key = { it.url }) { ch ->
                 val ckey = OfflineStore.key(src.id, manga.url, ch.url)
                 val chNum = ChapterPick.number(ch.chapter_number, ch.name)
                 val isRead = ChapterPick.isRead(chNum, readUp)

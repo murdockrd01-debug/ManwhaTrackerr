@@ -73,6 +73,9 @@ object Prefs {
     fun setReaderOrient(c: Context, v: String) { p(c).edit().putString("reader_orient", v).apply() }
     fun readerInvertTap(c: Context): Boolean = p(c).getBoolean("reader_invert_tap", false)
     fun setReaderInvertTap(c: Context, on: Boolean) { p(c).edit().putBoolean("reader_invert_tap", on).apply() }
+    /** Orden de la lista de capítulos al abrir un manhwa: false = del 1 hacia arriba (por defecto), true = el más nuevo primero. */
+    fun chaptersNewestFirst(c: Context): Boolean = p(c).getBoolean("chapters_newest_first", false)
+    fun setChaptersNewestFirst(c: Context, on: Boolean) { p(c).edit().putBoolean("chapters_newest_first", on).apply() }
     /** Al guardar texto desde una captura, guardar también el recorte de la página como imagen de la tarjeta. */
     fun captureImage(c: Context): Boolean = p(c).getBoolean("capture_image", true)
     fun setCaptureImage(c: Context, on: Boolean) { p(c).edit().putBoolean("capture_image", on).apply() }

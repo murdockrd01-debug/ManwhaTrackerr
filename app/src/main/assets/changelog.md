@@ -1,3 +1,8 @@
+## 5.59.0
+- **Capítulos en orden, del 1 hacia arriba.** Al abrir un manhwa, la lista de capítulos ahora empieza por el primero y va subiendo, así el capítulo 10 queda cerca del principio en vez de al fondo. Antes salía como la mandaba cada fuente (normalmente el último primero).
+- Un botón arriba de la lista ("↕ Más nuevo primero" / "↕ Del 1 hacia arriba") cambia el orden cuando quieras, y se acuerda de tu elección.
+- Solo cambia cómo se ve la lista: leer, "siguiente capítulo", descargas y seguimiento funcionan igual.
+
 ## 5.58.0
 - **Modo "🧩 Hueco"** en el repaso: te muestra una frase de ejemplo de la palabra con la palabra tapada ("He drew his _____ and charged.") y escribes la que falta. Acepta la forma de la frase (running) o la palabra base (run). Tiene pista, "No la sé" y, al terminar, la frase completa con el botón de escuchar. Solo entran las palabras que tienen una frase de ejemplo que las contiene; cuenta para las mismas cajas de repaso.
 - **Tarjetas "al revés"**: en el modo Tarjetas hay un interruptor "Al revés": ves el español (y la imagen, si tiene) y piensas el inglés; al voltear aparece la palabra en inglés con todo su detalle. Solo entran palabras con traducción.
