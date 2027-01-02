@@ -70,13 +70,15 @@ object Srs {
      */
     fun queue(
         words: List<Word>, now: Long, all: Boolean, titleKey: String?, writing: Boolean,
-        byUsefulness: Boolean = true
+        byUsefulness: Boolean = true,
+        extra: ((Word) -> Boolean)? = null
     ): List<Word> =
         words.asSequence()
             .filter { !it.learned }
             .filter { all || it.dueAt <= now }
             .filter { titleKey == null || it.manhwaTitle?.let { t -> titleKeyOf(t) } == titleKey }
             .filter { !writing || !it.translation.isNullOrBlank() }
+            .filter { extra == null || extra(it) }
             .sortedWith(
                 if (byUsefulness)
                     compareBy<Word> { Utility.rank(Utility.tier(it.freq, it.text)) }

@@ -24,6 +24,7 @@ import com.manhwatracker.app.data.SyncSafety
 import com.manhwatracker.app.data.Tombstones
 import com.manhwatracker.app.data.Prefs
 import com.manhwatracker.app.data.Srs
+import com.manhwatracker.app.data.Cloze
 import com.manhwatracker.app.data.Stats
 import com.manhwatracker.app.data.Status
 import com.manhwatracker.app.data.Word
@@ -178,8 +179,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Tarjetas de una ronda: las que ya tocan, o (si [all]) todas las no aprendidas.
      * [titleKey] limita a las palabras de un manhwa; [writing] deja solo las que tienen traducción.
      */
-    suspend fun reviewQueue(all: Boolean, titleKey: String?, writing: Boolean): List<Word> =
-        Srs.queue(wordDao.all(), System.currentTimeMillis(), all, titleKey, writing, Prefs.reviewByUse(getApplication()))
+    /** [writing] = hace falta la traducción; [cloze] = solo palabras con una frase de ejemplo que la contiene. */
+    suspend fun reviewQueue(all: Boolean, titleKey: String?, writing: Boolean, cloze: Boolean = false): List<Word> =
+        Srs.queue(
+            wordDao.all(), System.currentTimeMillis(), all, titleKey, writing, Prefs.reviewByUse(getApplication()),
+            if (cloze) { w -> Cloze.eligible(w) } else null
+        )
 
     /** Guarda la respuesta de una tarjeta y programa cuándo volverá a salir. */
     fun reviewed(w: Word, known: Boolean) = reviewed(w, if (known) Srs.Grade.GOOD else Srs.Grade.AGAIN)

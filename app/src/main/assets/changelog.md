@@ -1,3 +1,8 @@
+## 5.58.0
+- **Modo "🧩 Hueco"** en el repaso: te muestra una frase de ejemplo de la palabra con la palabra tapada ("He drew his _____ and charged.") y escribes la que falta. Acepta la forma de la frase (running) o la palabra base (run). Tiene pista, "No la sé" y, al terminar, la frase completa con el botón de escuchar. Solo entran las palabras que tienen una frase de ejemplo que las contiene; cuenta para las mismas cajas de repaso.
+- **Tarjetas "al revés"**: en el modo Tarjetas hay un interruptor "Al revés": ves el español (y la imagen, si tiene) y piensas el inglés; al voltear aparece la palabra en inglés con todo su detalle. Solo entran palabras con traducción.
+- Los 4 modos caben en la barra de arriba (Tarjetas, Escritura, Voz, Hueco).
+
 ## 5.57.0
 - **Repaso con 4 botones** (modo tarjetas): **Otra vez**, **Difícil**, **Bien** y **Fácil**, y debajo de cada uno cuándo volvería la tarjeta (por ejemplo "10 min", "12 h", "3 d", o "Aprendida").
   - Otra vez: vuelve a la primera caja y se repite en 10 minutos (como antes el "No la sabía").

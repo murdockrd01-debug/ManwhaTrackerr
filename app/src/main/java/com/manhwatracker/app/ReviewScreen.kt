@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.manhwatracker.app.data.Pronounce
 import com.manhwatracker.app.data.Srs
+import com.manhwatracker.app.data.Cloze
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +82,7 @@ import com.manhwatracker.app.data.titleKeyOf
 private const val MODE_CARDS = "CARDS"
 private const val MODE_WRITE = "WRITE"
 private const val MODE_VOICE = "VOICE"
+private const val MODE_CLOZE = "CLOZE"
 
 /**
  * Repaso de palabras, con dos modos:
@@ -97,6 +100,8 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
     val speaker = rememberSpeaker()
 
     var mode by rememberSaveable { mutableStateOf(MODE_CARDS) }
+    // Tarjetas al revés: se ve el español y hay que pensar el inglés.
+    var reverse by rememberSaveable { mutableStateOf(false) }
 
     // Cada vez que cambia [session] o [mode] se arma una ronda nueva.
     var session by remember { mutableIntStateOf(0) }
@@ -115,9 +120,9 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
     // Sube con cada respuesta; hace que lo escrito y la pista se reinicien aunque salga la misma palabra.
     var attempt by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(session, mode) {
+    LaunchedEffect(session, mode, reverse) {
         loaded = false
-        val list = vm.reviewQueue(practiceAll, titleKey, mode == MODE_WRITE)
+        val list = vm.reviewQueue(practiceAll, titleKey, mode == MODE_WRITE || (mode == MODE_CARDS && reverse), mode == MODE_CLOZE)
         queue = list
         total = list.size
         known = 0
@@ -158,7 +163,12 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
         !w.learned && (titleKey == null || w.manhwaTitle?.let { titleKeyOf(it) } == titleKey)
     }
     val writable = mine.filter { !it.translation.isNullOrBlank() }
-    val relevant = if (mode == MODE_WRITE) writable else mine
+    val clozeable = mine.filter { Cloze.eligible(it) }
+    val relevant = when {
+        mode == MODE_WRITE || (mode == MODE_CARDS && reverse) -> writable
+        mode == MODE_CLOZE -> clozeable
+        else -> mine
+    }
     val dueNow = relevant.count { it.dueAt <= now }
     val unlearned = relevant.size
 
@@ -169,6 +179,12 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ModeSwitch(mode) { mode = it }
+        if (mode == MODE_CARDS) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Al revés (ver el español y pensar el inglés)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Switch(checked = reverse, onCheckedChange = { reverse = it })
+            }
+        }
         if (filterLabel != null) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -194,8 +210,10 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
                     Text("No hay tarjetas para repasar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         when {
-                            mode == MODE_WRITE && mine.isNotEmpty() && writable.isEmpty() ->
-                                "El modo escritura necesita palabras con traducción. Las tuyas aún no la tienen (se busca cuando hay internet)."
+                            (mode == MODE_WRITE || (mode == MODE_CARDS && reverse)) && mine.isNotEmpty() && writable.isEmpty() ->
+                                "Este modo necesita palabras con traducción. Las tuyas aún no la tienen (se busca cuando hay internet)."
+                            mode == MODE_CLOZE && mine.isNotEmpty() && clozeable.isEmpty() ->
+                                "El modo hueco necesita palabras con una frase de ejemplo que las contenga. Las frases de ejemplo se buscan solas cuando hay internet; también puedes escribir la tuya en cada palabra."
                             unlearned == 0 && titleKey != null ->
                                 "No tienes palabras sin aprender de este manhwa."
                             unlearned == 0 ->
@@ -256,6 +274,15 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
                         onDone = { correct -> answer(correct) },
                         modifier = Modifier.weight(1f)
                     )
+                } else if (mode == MODE_CLOZE) {
+                    ClozeCard(
+                        w = w,
+                        attempt = attempt,
+                        speaker = speaker,
+                        onUnavailable = { vm.showMessage(SPEAKER_UNAVAILABLE) },
+                        onDone = { correct -> answer(correct) },
+                        modifier = Modifier.weight(1f)
+                    )
                 } else if (mode == MODE_WRITE) {
                     WriteCard(
                         w = w,
@@ -269,6 +296,7 @@ fun ReviewScreen(vm: MainViewModel, titleKey: String?, filterLabel: String?, onE
                     FlipCard(
                         w = w,
                         flipped = flipped,
+                        reverse = reverse,
                         onFlip = { flipped = !flipped },
                         onSwipe = { isKnown -> answer(isKnown) },
                         speaker = speaker,
@@ -339,7 +367,7 @@ private fun ModeSwitch(mode: String, onMode: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(4.dp)) {
-            listOf(MODE_CARDS to "🗂️ Tarjetas", MODE_WRITE to "✍️ Escritura", MODE_VOICE to "🎤 Voz").forEach { (id, label) ->
+            listOf(MODE_CARDS to "🗂️ Tarjetas", MODE_WRITE to "✍️ Escritura", MODE_VOICE to "🎤 Voz", MODE_CLOZE to "🧩 Hueco").forEach { (id, label) ->
                 val sel = mode == id
                 Box(
                     Modifier
@@ -352,6 +380,8 @@ private fun ModeSwitch(mode: String, onMode: (String) -> Unit) {
                 ) {
                     Text(
                         label,
+                        fontSize = 12.sp,
+                        maxLines = 1,
                         color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal
                     )
@@ -430,6 +460,7 @@ private fun CardShell(w: Word, modifier: Modifier, content: @Composable () -> Un
 private fun FlipCard(
     w: Word,
     flipped: Boolean,
+    reverse: Boolean,
     onFlip: () -> Unit,
     onSwipe: (known: Boolean) -> Unit,
     speaker: Speaker,
@@ -477,14 +508,27 @@ private fun FlipCard(
             if (rot <= 90f) {
                 CardShell(w, Modifier.fillMaxSize()) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            w.text,
-                            fontSize = bigSize(w.text, 36),
-                            lineHeight = bigSize(w.text, 36) * 1.25f,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        SpeakButton(w.text, speaker, onUnavailable)
+                        if (reverse) {
+                            Text("¿Cómo se dice en inglés?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                w.translation.orEmpty(),
+                                fontSize = bigSize(w.translation.orEmpty(), 32),
+                                lineHeight = bigSize(w.translation.orEmpty(), 32) * 1.25f,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center
+                            )
+                            CardImage(w, maxHeight = 150.dp)
+                        } else {
+                            Text(
+                                w.text,
+                                fontSize = bigSize(w.text, 36),
+                                lineHeight = bigSize(w.text, 36) * 1.25f,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            SpeakButton(w.text, speaker, onUnavailable)
+                        }
                         Spacer(Modifier.height(16.dp))
                         Text(
                             "Piénsala y toca la tarjeta para ver la respuesta",
@@ -502,17 +546,29 @@ private fun FlipCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(w.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                w.translation
-                                    ?: if (!w.lookupDone) "Traducción pendiente (se busca cuando haya internet)" else "—",
-                                fontSize = bigSize(w.translation.orEmpty(), 30),
-                                lineHeight = bigSize(w.translation.orEmpty(), 30) * 1.25f,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.Center
-                            )
-                            CardImage(w)
+                            if (reverse) {
+                                Text(w.translation.orEmpty(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    w.text,
+                                    fontSize = bigSize(w.text, 34),
+                                    lineHeight = bigSize(w.text, 34) * 1.25f,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center
+                                )
+                            } else {
+                                Text(w.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    w.translation
+                                        ?: if (!w.lookupDone) "Traducción pendiente (se busca cuando haya internet)" else "—",
+                                    fontSize = bigSize(w.translation.orEmpty(), 30),
+                                    lineHeight = bigSize(w.translation.orEmpty(), 30) * 1.25f,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center
+                                )
+                                CardImage(w)
+                            }
                             SpeakButton(w.text, speaker, onUnavailable)
                             WordDetails(w)
                             Text(
@@ -834,4 +890,140 @@ private fun bigSize(text: String, max: Int): TextUnit = when {
     text.length <= 10 -> max.sp
     text.length <= 22 -> (max * 0.8f).sp
     else -> (max * 0.65f).sp
+}
+
+
+// ---------------------------------------------------------------- Modo hueco
+
+/** Una frase de ejemplo con la palabra tapada: se escribe la que falta. */
+@Composable
+private fun ClozeCard(
+    w: Word,
+    attempt: Int,
+    speaker: Speaker,
+    onUnavailable: () -> Unit,
+    onDone: (correct: Boolean) -> Unit,
+    modifier: Modifier
+) {
+    val item = remember(w.id, w.example, w.text) { Cloze.build(w.text, w.example) }
+    if (item == null) {
+        // No debería pasar (la ronda solo incluye palabras con frase), pero si el ejemplo cambió, se pide escribirla normal.
+        WriteCard(w, attempt, speaker, onUnavailable, onDone, modifier)
+        return
+    }
+    var typed by remember(w.id, attempt) { mutableStateOf("") }
+    var result by remember(w.id, attempt) { mutableStateOf<Typing.Result?>(null) }
+    var gaveUp by remember(w.id, attempt) { mutableStateOf(false) }
+    var showHint by remember(w.id, attempt) { mutableStateOf(false) }
+
+    fun check() {
+        if (result != null || typed.isBlank()) return
+        result = Cloze.accepts(typed, item, w.text)
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CardShell(w, Modifier.weight(1f)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Completa la frase",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                val shown = if (result == null) item.prompt else item.full
+                Text(
+                    shown,
+                    fontSize = bigSize(shown, 24),
+                    lineHeight = bigSize(shown, 24) * 1.3f,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                if (!w.translation.isNullOrBlank()) {
+                    Text(
+                        "Significa: ${w.translation}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                CardImage(w, maxHeight = 130.dp)
+
+                if (showHint && result == null) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = Warn.copy(alpha = 0.16f)) {
+                        Text(
+                            "Pista: ${Typing.hint(item.answer)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
+                val r = result
+                if (r != null) {
+                    val (tint, msg) = when {
+                        gaveUp -> Bad to "Faltaba: ${item.answer}"
+                        r == Typing.Result.EXACT -> Good to "¡Correcto! ${item.answer}"
+                        r == Typing.Result.CLOSE -> Warn to "¡Casi! Se escribe: ${item.answer}\nCuenta como acierto, pero fíjate en la ortografía."
+                        else -> Bad to "Faltaba: ${item.answer}\nTú escribiste: ${typed.trim()}"
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = tint.copy(alpha = 0.16f)) {
+                        Text(
+                            msg,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                    SpeakButton(item.full, speaker, onUnavailable)
+                    WordDetails(w)
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            enabled = result == null,
+            label = { Text("Escribe la palabra que falta") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { check() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        val r = result
+        if (r == null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { showHint = true }, enabled = !showHint) { Text("Pista") }
+                OutlinedButton(
+                    onClick = { gaveUp = true; result = Typing.Result.WRONG },
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) { Text("No la sé") }
+                Button(
+                    onClick = { check() },
+                    enabled = typed.isNotBlank(),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) { Text("Comprobar") }
+            }
+        } else {
+            Button(
+                onClick = { onDone(r != Typing.Result.WRONG) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) { Text("Continuar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
 }
